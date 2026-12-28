@@ -400,4 +400,3 @@ void render_shutdown(void) {
         g_gs = NULL;
     }
 }
-EOF
