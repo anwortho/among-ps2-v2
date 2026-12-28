@@ -3,7 +3,6 @@
 #include <math.h>
 #include <gsKit.h>
 #include <dmaKit.h>
-#include <gsToolkit.h>
 #include "render.h"
 #include "net.h"
 

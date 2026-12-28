@@ -1,3 +1,4 @@
+GSKIT ?= $(PS2DEV)/gsKit
 EE_BIN = among_ps2_v2.elf
 EE_OBJS = src/main.o src/game.o src/ai.o src/net.o src/render.o
 
@@ -10,7 +11,7 @@ EE_CFLAGS = -O2 -Wall -G0
 all: $(EE_BIN)
 
 clean:
-	rm -f $(EE_BIN) $(EE_OBJS)
+rm -f $(EE_BIN) $(EE_OBJS)
 
 include $(PS2SDK)/samples/Makefile.pref
 include $(PS2SDK)/samples/Makefile.eeglobal
