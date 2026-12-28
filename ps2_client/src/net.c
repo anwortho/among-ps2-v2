@@ -36,7 +36,7 @@ static int net_init_lan_eth(const char *server_ip, int tcp_port, int udp_port) {
     memset(&tcp_addr, 0, sizeof(tcp_addr));
     tcp_addr.sin_family = AF_INET;
     tcp_addr.sin_port = htons((uint16_t)tcp_port);
-    if (inet_pton(AF_INET, server_ip, &tcp_addr.sin_addr) <= 0) {
+    if (inet_aton(server_ip, &tcp_addr.sin_addr) == 0) {
         close(g_tcp_fd);
         g_tcp_fd = -1;
         return -1;
@@ -59,7 +59,7 @@ static int net_init_lan_eth(const char *server_ip, int tcp_port, int udp_port) {
     memset(&g_udp_addr, 0, sizeof(g_udp_addr));
     g_udp_addr.sin_family = AF_INET;
     g_udp_addr.sin_port = htons((uint16_t)udp_port);
-    inet_pton(AF_INET, server_ip, &g_udp_addr.sin_addr);
+    inet_aton(server_ip, &g_udp_addr.sin_addr);
 
     g_connected = 1;
     return 0;
