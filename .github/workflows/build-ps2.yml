@@ -1,0 +1,27 @@
+name: Build PS2 Homebrew ELF
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ps2:
+    runs-on: ubuntu-latest
+    container:
+      image: ps2dev/ps2dev:latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build PS2 client
+        run: |
+          cd ps2_client
+          make clean
+          make
+
+      - name: Upload ELF artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: among-ps2-elf
+          path: ps2_client/*.elf

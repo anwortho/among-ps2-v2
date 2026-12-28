@@ -1,0 +1,6 @@
+ps2_client/*.elf
+ps2_client/*.o
+ps2_client/bin/
+__pycache__/
+*.pyc
+.DS_Store
