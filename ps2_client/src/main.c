@@ -3,6 +3,7 @@
 #include <time.h>
 #include <kernel.h>
 #include <sifrpc.h>
+#include <loadfile.h>
 #include <libpad.h>
 #include "config.h"
 #include "game.h"
@@ -22,11 +23,17 @@ int main(int argc, char *argv[]) {
     (void)argc;
     (void)argv;
     SifInitRpc(0);
-    srand((unsigned int)time(NULL));
+
+    /* Init screen FIRST so image always shows even if pad/net takes time */
+    render_init();
+
+    /* Mandatory IOP modules for DualShock 2 (prevents hang/black screen!) */
+    SifLoadModule("rom0:SIO2MAN", 0, NULL);
+    SifLoadModule("rom0:PADMAN", 0, NULL);
 
     padInit(0);
-    padPortOpen(0, 0, padBuf);
-    render_init();
+    int pad_open = padPortOpen(0, 0, padBuf);
+    srand((unsigned int)time(NULL));
 
     GameState gs;
     game_init(&gs, 5); /* Default: 1 local player + 5 smart AI bots */
@@ -39,30 +46,35 @@ int main(int argc, char *argv[]) {
         float mx = 0.0f, my = 0.0f;
         uint32_t pressed = 0;
 
-        if (padRead(0, 0, &buttons) != 0) {
-            uint32_t paddata = 0xffffu ^ buttons.btns;
-            uint32_t new_pad = paddata & ~prev_btn;
-            prev_btn = paddata;
+        if (pad_open) {
+            int state = padGetState(0, 0);
+            if (state == PAD_STATE_STABLE || state == PAD_STATE_FINDCTP1) {
+                if (padRead(0, 0, &buttons) != 0) {
+                    uint32_t paddata = 0xffffu ^ buttons.btns;
+                    uint32_t new_pad = paddata & ~prev_btn;
+                    prev_btn = paddata;
 
-            mx = normalize_axis(buttons.ljoy_h);
-            my = normalize_axis(buttons.ljoy_v);
-            if (paddata & PAD_LEFT)  mx = -1.0f;
-            if (paddata & PAD_RIGHT) mx =  1.0f;
-            if (paddata & PAD_UP)    my = -1.0f;
-            if (paddata & PAD_DOWN)  my =  1.0f;
+                    mx = normalize_axis(buttons.ljoy_h);
+                    my = normalize_axis(buttons.ljoy_v);
+                    if (paddata & PAD_LEFT)  mx = -1.0f;
+                    if (paddata & PAD_RIGHT) mx =  1.0f;
+                    if (paddata & PAD_UP)    my = -1.0f;
+                    if (paddata & PAD_DOWN)  my =  1.0f;
 
-            if (new_pad & PAD_CROSS)    pressed |= BTN_USE;
-            if (new_pad & PAD_SQUARE)   pressed |= BTN_KILL;
-            if (new_pad & PAD_TRIANGLE) pressed |= BTN_REPORT;
-            if (new_pad & PAD_CIRCLE)   pressed |= BTN_VENT;
-            if (new_pad & PAD_START)    pressed |= BTN_START;
-            if (new_pad & PAD_SELECT)   pressed |= BTN_SELECT;
-            if (new_pad & PAD_UP)       pressed |= BTN_UP;
-            if (new_pad & PAD_DOWN)     pressed |= BTN_DOWN;
-            if (new_pad & PAD_LEFT)     pressed |= BTN_LEFT;
-            if (new_pad & PAD_RIGHT)    pressed |= BTN_RIGHT;
-            if (new_pad & PAD_R1)       pressed |= BTN_R1;
-            if (new_pad & PAD_L1)       pressed |= BTN_L1;
+                    if (new_pad & PAD_CROSS)    pressed |= BTN_USE;
+                    if (new_pad & PAD_SQUARE)   pressed |= BTN_KILL;
+                    if (new_pad & PAD_TRIANGLE) pressed |= BTN_REPORT;
+                    if (new_pad & PAD_CIRCLE)   pressed |= BTN_VENT;
+                    if (new_pad & PAD_START)    pressed |= BTN_START;
+                    if (new_pad & PAD_SELECT)   pressed |= BTN_SELECT;
+                    if (new_pad & PAD_UP)       pressed |= BTN_UP;
+                    if (new_pad & PAD_DOWN)     pressed |= BTN_DOWN;
+                    if (new_pad & PAD_LEFT)     pressed |= BTN_LEFT;
+                    if (new_pad & PAD_RIGHT)    pressed |= BTN_RIGHT;
+                    if (new_pad & PAD_R1)       pressed |= BTN_R1;
+                    if (new_pad & PAD_L1)       pressed |= BTN_L1;
+                }
+            }
         }
 
         game_handle_input(&gs, mx, my, pressed);
@@ -82,9 +94,7 @@ int main(int argc, char *argv[]) {
             net_poll(&gs);
         }
 
-        /* NOTE: SFX-only audio events are flagged in gs.sfx_flags (NO music!) */
         gs.sfx_flags = 0;
-
         render_frame(&gs);
     }
 

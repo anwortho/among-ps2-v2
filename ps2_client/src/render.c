@@ -133,7 +133,7 @@ int render_init(void) {
     dmaKit_chan_init(DMA_CHANNEL_GIF);
 
     g_gs = gsKit_init_global();
-    g_gs->Mode = GS_MODE_NTSC;
+    g_gs->Mode = gsKit_check_rom();
     g_gs->Interlace = GS_INTERLACED;
     g_gs->Field = GS_FIELD;
     g_gs->Width = SCREEN_WIDTH;
@@ -145,6 +145,7 @@ int render_init(void) {
     g_gs->PrimAlphaEnable = GS_SETTING_ON;
 
     gsKit_init_screen(g_gs);
+    gsKit_vram_clear(g_gs);
     gsKit_mode_switch(g_gs, GS_ONESHOT);
     return 0;
 }
