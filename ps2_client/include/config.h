@@ -5,15 +5,15 @@
 #define SCREEN_HEIGHT         448
 
 /* Station world space (compact for PS2 32 MB EE RAM & fast collision) */
-#define WORLD_WIDTH           1024
-#define WORLD_HEIGHT          768
+#define WORLD_WIDTH           1280
+#define WORLD_HEIGHT          800
 
 #define MAX_PLAYERS           8
-#define MAX_ROOMS             10
+#define MAX_ROOMS             14
 #define MAX_WALLS             48
 #define MAX_TASKS_PER_GAME    8
 #define MAX_WAYPOINTS         18
-#define MAX_VENTS             6
+#define MAX_VENTS             8
 #define MAX_BODIES            8
 
 /* Network modes selectable from the main menu */

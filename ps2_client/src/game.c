@@ -7,62 +7,55 @@
 #include "net.h"
 
 /* 10 Skeld-inspired rooms inside 1024x768 world space */
+/*
+ * 14-room spatial layout faithfully mirroring The Skeld (1280x800).
+ * Original procedural code; Among Us & The Skeld are trademarks of Innersloth LLC.
+ */
 static const RoomDef g_rooms[MAX_ROOMS] = {
-    { "CAFETERIA",    360,  36, 304, 210, 0xFF5A5D68u },
-    { "UPPER ENGINE",  48,  60, 190, 160, 0xFF4F5560u },
-    { "REACTOR",       40, 260, 175, 220, 0xFF434857u },
-    { "LOWER ENGINE",  48, 520, 190, 175, 0xFF4F5560u },
-    { "MEDBAY",       255, 265, 165, 150, 0xFF4E6268u },
-    { "ELECTRICAL",   255, 455, 170, 185, 0xFF54514Cu },
-    { "ADMIN",        455, 310, 170, 155, 0xFF585348u },
-    { "STORAGE",      455, 505, 230, 195, 0xFF554F47u },
-    { "WEAPONS",      710,  60, 220, 165, 0xFF4B565Cu },
-    { "NAVIGATION",   730, 285, 230, 240, 0xFF45505Eu }
+    { "CAFETERIA",    490,  40, 300, 220, 0xFF5A5D68u }, /* 0  */
+    { "WEAPONS",      870,  60, 200, 160, 0xFF4B565Cu }, /* 1  */
+    { "O2",           860, 275, 145, 130, 0xFF4E6268u }, /* 2  */
+    { "NAVIGATION",  1070, 260, 165, 220, 0xFF45505Eu }, /* 3  */
+    { "SHIELDS",      885, 530, 195, 175, 0xFF4F5C58u }, /* 4  */
+    { "COMMS",        690, 585, 160, 155, 0xFF504E5Cu }, /* 5  */
+    { "STORAGE",      460, 500, 200, 235, 0xFF554F47u }, /* 6  */
+    { "ADMIN",        650, 325, 165, 145, 0xFF585348u }, /* 7  */
+    { "ELECTRICAL",   275, 455, 155, 175, 0xFF54514Cu }, /* 8  */
+    { "LOWER ENGINE",  60, 520, 175, 195, 0xFF4F5560u }, /* 9  */
+    { "SECURITY",     210, 285, 115, 130, 0xFF464E5Au }, /* 10 */
+    { "REACTOR",       40, 270, 140, 210, 0xFF434857u }, /* 11 */
+    { "UPPER ENGINE",  60,  60, 175, 180, 0xFF4F5560u }, /* 12 */
+    { "MEDBAY",       315, 240, 140, 145, 0xFF4E6268u }  /* 13 */
 };
 
-/* Outer station walls + interior room dividers with wide doorways */
+/* Connecting outer hull + clean interior walls with wide walkable doorways */
 static const WallRect g_walls[] = {
-    /* Outer boundary */
-    {   0,   0, 1024,  28 },
-    {   0, 740, 1024,  28 },
-    {   0,   0,   32, 768 },
-    { 992,   0,   32, 768 },
-
-    /* Cafeteria dividers (with W/E/S doorways) */
-    { 350,  28,  14,  80 },
-    { 350, 170,  14,  84 },
-    { 660,  28,  14,  80 },
-    { 660, 170,  14,  84 },
-    { 350, 242, 115,  14 },
-    { 555, 242, 119,  14 },
-
-    /* Central Cafeteria Table */
-    { 472, 104,  80,  66 },
-
-    /* West spine (Reactor / Engines) */
-    { 218,  28,  14,  95 },
-    { 218, 190,  14,  90 },
-    { 218, 355,  14,  95 },
-    { 218, 515,  14,  80 },
-    {  32, 232, 120,  14 },
-    {  32, 492, 120,  14 },
-
-    /* MedBay / Electrical dividers */
-    { 252, 422,  95,  14 },
-    { 420, 256,  14,  95 },
-    { 420, 415,  14,  90 },
-    { 420, 575,  14,  90 },
-
-    /* Admin / Storage dividers */
-    { 450, 468,  90,  14 },
-    { 610, 468,  80,  14 },
-    { 685, 256,  14, 120 },
-    { 685, 445,  14, 145 },
-
-    /* East side (Weapons / Navigation) */
-    { 700, 224, 120,  14 },
-    { 885, 224, 107,  14 },
-    { 700, 526, 200,  14 }
+    {   0,   0, 1280,  28 },
+    {   0, 772, 1280,  28 },
+    {   0,   0,   32, 800 },
+    {1248,   0,   32, 800 },
+    /* Cafeteria central table */
+    { 595, 122,  90,  68 },
+    /* Cafeteria outer walls with W/E/S doorways */
+    { 480,  28,  14,  88 },
+    { 480, 178,  14,  88 },
+    { 790,  28,  14,  88 },
+    { 790, 178,  14,  88 },
+    { 480, 256, 115,  14 },
+    { 685, 256, 119,  14 },
+    /* West reactor/engine divider */
+    { 235,  28,  14,  95 },
+    { 235, 190,  14,  65 },
+    { 235, 445,  14,  70 },
+    { 235, 585,  14,  75 },
+    /* Central Admin / Storage dividers */
+    { 450, 488,  95,  14 },
+    { 615, 488,  95,  14 },
+    { 820, 315,  14,  95 },
+    /* East Weapons / Nav / Shields dividers */
+    { 860, 224, 100,  14 },
+    {1030, 224, 120,  14 },
+    { 875, 515, 105,  14 }
 };
 static const int g_wall_count = (int)(sizeof(g_walls) / sizeof(g_walls[0]));
 
@@ -70,8 +63,8 @@ static const char *g_color_names[MAX_PLAYERS] = {
     "RED", "BLUE", "GREEN", "CYAN", "ORANGE", "YELLOW", "PURPLE", "WHITE"
 };
 
-static const float g_sab_fix_x[4] = { 0, 340, 125, 845 };
-static const float g_sab_fix_y[4] = { 0, 550, 370, 405 };
+static const float g_sab_fix_x[4] = { 0, 345, 108, 930 };
+static const float g_sab_fix_y[4] = { 0, 540, 370, 340 };
 
 static float dist_sq(float x1, float y1, float x2, float y2) {
     float dx = x2 - x1;
@@ -121,7 +114,7 @@ int game_can_walk(float x, float y) {
 }
 
 int game_is_emergency_near(float x, float y) {
-    return dist_sq(x, y, 512.0f, 137.0f) <= (EMERGENCY_RANGE + 34.0f) * (EMERGENCY_RANGE + 34.0f);
+    return dist_sq(x, y, 640.0f, 160.0f) <= (EMERGENCY_RANGE + 34.0f) * (EMERGENCY_RANGE + 34.0f);
 }
 
 int game_is_sabotage_fix_near(const GameState *gs, float x, float y) {
@@ -144,23 +137,26 @@ void game_set_status(GameState *gs, const char *msg, float seconds) {
 
 static void setup_tasks_and_vents(GameState *gs) {
     const TaskNode init_tasks[MAX_TASKS_PER_GAME] = {
-        { 125, 130, 0, 1, TASK_FUEL,     "FUEL ENGINE" },
-        { 118, 370, 0, 2, TASK_KEYPAD,   "REACTOR CODE" },
-        { 130, 600, 0, 3, TASK_FUEL,     "LOWER FUEL" },
-        { 335, 340, 0, 4, TASK_DOWNLOAD, "MEDBAY SCAN" },
-        { 340, 550, 0, 5, TASK_WIRES,    "FIX WIRING" },
-        { 535, 385, 0, 6, TASK_SWIPE,    "SWIPE CARD" },
-        { 565, 605, 0, 7, TASK_TRASH,    "EMPTY TRASH" },
-        { 845, 405, 0, 9, TASK_DOWNLOAD, "UPLOAD DATA" }
+        { 140, 140, 0, 12, TASK_FUEL,     "UPPER ENGINE FUEL" },
+        { 108, 370, 0, 11, TASK_KEYPAD,   "REACTOR SIMON" },
+        { 140, 610, 0,  9, TASK_FUEL,     "LOWER ENGINE FUEL" },
+        { 380, 310, 0, 13, TASK_DOWNLOAD, "MEDBAY SCAN" },
+        { 345, 540, 0,  8, TASK_WIRES,    "ELECTRICAL WIRING" },
+        { 725, 390, 0,  7, TASK_SWIPE,    "ADMIN CARD SWIPE" },
+        { 965, 135, 0,  1, TASK_TRASH,    "CLEAR ASTEROIDS" },
+        {1145, 365, 0,  3, TASK_DOWNLOAD, "CHART COURSE" }
     };
     for (int i = 0; i < MAX_TASKS_PER_GAME; i++) gs->tasks[i] = init_tasks[i];
 
-    gs->vents[0] = (VentNode){  95, 185, 2, 1 };
-    gs->vents[1] = (VentNode){  95, 435, 0, 2 };
-    gs->vents[2] = (VentNode){  95, 650, 3, 3 };
-    gs->vents[3] = (VentNode){ 295, 595, 4, 5 };
-    gs->vents[4] = (VentNode){ 375, 295, 5, 4 };
-    gs->vents[5] = (VentNode){ 890, 330, 3, 9 };
+    /* Skeld vent triangles: (EngU<->Reactor<->EngL), (Elec<->Sec<->MedBay), (Admin<->Nav<->Shields) */
+    gs->vents[0] = (VentNode){ 105, 185, 1, 12 }; /* Upper Engine -> Reactor */
+    gs->vents[1] = (VentNode){  95, 435, 2, 11 }; /* Reactor -> Lower Engine */
+    gs->vents[2] = (VentNode){ 105, 665, 0,  9 }; /* Lower Engine -> Upper Engine */
+    gs->vents[3] = (VentNode){ 315, 585, 4,  8 }; /* Electrical -> Security */
+    gs->vents[4] = (VentNode){ 255, 345, 5, 10 }; /* Security -> MedBay */
+    gs->vents[5] = (VentNode){ 415, 285, 3, 13 }; /* MedBay -> Electrical */
+    gs->vents[6] = (VentNode){ 740, 195, 7,  0 }; /* Cafeteria -> Weapons/Admin */
+    gs->vents[7] = (VentNode){ 980, 585, 6,  4 }; /* Shields -> Cafeteria */
 }
 
 void game_init(GameState *gs, uint8_t num_bots) {
@@ -193,8 +189,8 @@ void game_init(GameState *gs, uint8_t num_bots) {
         strncpy(p->name, g_color_names[i], sizeof(p->name) - 1);
         p->role = ROLE_CREWMATE;
         p->facing = 1.0f;
-        p->x = 415.0f + (i % 4) * 58.0f;
-        p->y = (i < 4) ? 72.0f : 202.0f;
+        p->x = 535.0f + (i % 4) * 62.0f;
+        p->y = (i < 4) ? 80.0f : 216.0f;
         p->vote_target = -2;
         p->last_seen_player = -1;
         p->last_seen_killer = -1;
@@ -226,8 +222,8 @@ void game_start_match(GameState *gs) {
         p->vote_target = -2;
         p->last_seen_player = -1;
         p->last_seen_killer = -1;
-        p->x = 415.0f + (i % 4) * 58.0f;
-        p->y = (i < 4) ? 72.0f : 202.0f;
+        p->x = 535.0f + (i % 4) * 62.0f;
+        p->y = (i < 4) ? 80.0f : 216.0f;
         p->facing = 1.0f;
     }
 
@@ -332,8 +328,8 @@ void game_trigger_meeting(GameState *gs, uint8_t caller_id, int8_t victim_id) {
         gs->players[i].in_vent = 0;
         gs->players[i].has_voted = 0;
         gs->players[i].vote_target = -2;
-        gs->players[i].x = 415.0f + (i % 4) * 58.0f;
-        gs->players[i].y = (i < 4) ? 72.0f : 202.0f;
+        gs->players[i].x = 535.0f + (i % 4) * 62.0f;
+        gs->players[i].y = (i < 4) ? 80.0f : 216.0f;
     }
     gs->sfx_flags |= SFX_REPORT;
 }
