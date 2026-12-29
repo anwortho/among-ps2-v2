@@ -7,8 +7,9 @@
 #include "net.h"
 
 /*
- * Procedural 2D gsKit renderer for Among PS2 v2 (no copyrighted art assets).
- * Map layout inspired by The Skeld (Among Us is a trademark of Innersloth LLC).
+ * Upgraded 100% original procedural 2D gsKit renderer for Among PS2 v2.
+ * No copyrighted assets or official sprites/logos are included.
+ * Among Us & The Skeld are trademarks of Innersloth LLC.
  */
 
 #define C(r,g,b,a) GS_SETREG_RGBAQ((r),(g),(b),(a),0x00)
@@ -17,15 +18,27 @@
 static GSGLOBAL *g_gs = NULL;
 static int g_prim_count = 0;
 
-static const uint64_t g_suit_colors[MAX_PLAYERS] = {
-    C(205, 36, 36, 128),
-    C(32, 82, 210, 128),
-    C(36, 160, 62, 128),
-    C(56, 210, 215, 128),
-    C(235, 130, 30, 128),
-    C(240, 220, 48, 128),
-    C(130, 56, 185, 128),
-    C(225, 228, 232, 128)
+/* Bright body + shaded underbelly pairs for crisp 3D comic-style bean astronauts */
+static const uint64_t g_suit_hi[MAX_PLAYERS] = {
+    C(215, 34, 34, 128),  /* Red */
+    C(24, 68, 212, 128),  /* Blue */
+    C(22, 148, 52, 128),  /* Green */
+    C(56, 224, 222, 128), /* Cyan */
+    C(242, 128, 18, 128), /* Orange */
+    C(245, 232, 72, 128), /* Yellow */
+    C(120, 48, 192, 128), /* Purple */
+    C(220, 226, 238, 128) /* White */
+};
+
+static const uint64_t g_suit_lo[MAX_PLAYERS] = {
+    C(130, 14, 28, 128),
+    C(12, 34, 130, 128),
+    C(10, 82, 34, 128),
+    C(26, 138, 148, 128),
+    C(168, 72, 12, 128),
+    C(186, 152, 28, 128),
+    C(66, 22, 118, 128),
+    C(138, 152, 178, 128)
 };
 
 static const uint8_t g_font3x5[43][5] = {
@@ -104,38 +117,119 @@ static void draw_text(float x, float y, float scale, uint64_t col, const char *s
     }
 }
 
+static void draw_text_shadow(float x, float y, float scale, uint64_t col, const char *s) {
+    draw_text(x + scale * 0.6f, y + scale * 0.6f, scale, C(6, 8, 12, 128), s);
+    draw_text(x, y, scale, col, s);
+}
+
+/* Smooth rounded comic-style bean astronaut */
 static void draw_astronaut(float sx, float sy, const Player *p) {
-    uint64_t body = g_suit_colors[p->color_id % MAX_PLAYERS];
-    uint64_t dark = C(20, 22, 28, 128);
-    uint64_t visor = C(130, 218, 245, 128);
+    uint8_t cid = p->color_id % MAX_PLAYERS;
+    uint64_t hi = g_suit_hi[cid];
+    uint64_t lo = g_suit_lo[cid];
+    uint64_t ink = C(14, 16, 22, 128);
+    uint64_t visor_dark = C(62, 130, 158, 128);
+    uint64_t visor_hi = C(152, 224, 248, 128);
+    uint64_t visor_shine = C(240, 250, 255, 128);
+
     if (!p->alive) {
-        body = C(185, 210, 230, 128);
-        visor = C(225, 245, 255, 128);
+        hi = C(180, 210, 232, 128);
+        lo = C(110, 145, 175, 128);
     }
+
     float bob = p->is_moving ? sinf(p->walk_anim) * 2.0f : 0.0f;
-    float leg_l = p->is_moving ? sinf(p->walk_anim) * 3.0f : 0.0f;
+    float leg_l = p->is_moving ? sinf(p->walk_anim) * 3.5f : 0.0f;
     float leg_r = -leg_l;
 
-    draw_rect(sx - 11, sy + 11, 22, 5, C(16, 18, 24, 128));
-    if (p->facing >= 0) draw_rect(sx - 14, sy - 6 + bob, 6, 14, body);
-    else                draw_rect(sx + 8,  sy - 6 + bob, 6, 14, body);
-    draw_rect(sx - 9, sy - 13 + bob, 18, 22, body);
-    draw_rect(sx - 7, sy - 16 + bob, 14, 4, body);
-    draw_rect(sx - 8, sy + 8 + leg_l, 6, 7, body);
-    draw_rect(sx + 2, sy + 8 + leg_r, 6, 7, body);
-    if (p->facing >= 0) draw_rect(sx - 1, sy - 10 + bob, 11, 7, visor);
-    else                draw_rect(sx - 10, sy - 10 + bob, 11, 7, visor);
-    draw_border(sx - 9, sy - 13 + bob, 18, 22, 1.0f, dark);
-    draw_text(sx - (float)strlen(p->name) * 4.0f, sy - 27 + bob, 2.0f,
-              p->role == ROLE_IMPOSTOR ? C(255, 90, 90, 128) : C(240, 240, 245, 128),
-              p->name);
+    /* Ground shadow */
+    draw_rect(sx - 12, sy + 13, 24, 5, C(18, 22, 30, 128));
+
+    /* Rounded backpack behind torso */
+    float bx = (p->facing >= 0) ? (sx - 17) : (sx + 9);
+    draw_rect(bx - 1, sy - 9 + bob, 10, 18, ink);
+    draw_rect(bx,     sy - 8 + bob, 8, 16, lo);
+    draw_rect(bx,     sy - 8 + bob, 8, 8,  hi);
+
+    /* Dark ink outer silhouette (bean shape) */
+    draw_rect(sx - 11, sy - 14 + bob, 22, 25, ink);
+    draw_rect(sx - 9,  sy - 18 + bob, 18, 6,  ink);
+
+    /* Shaded base torso */
+    draw_rect(sx - 9, sy - 13 + bob, 18, 22, lo);
+    draw_rect(sx - 7, sy - 16 + bob, 14, 5,  hi);
+    /* Bright upper highlight */
+    draw_rect(sx - 9, sy - 13 + bob, 18, 14, hi);
+
+    /* Animated legs with dark ink outline */
+    draw_rect(sx - 9, sy + 9 + leg_l, 8, 8, ink);
+    draw_rect(sx - 8, sy + 9 + leg_l, 6, 6, lo);
+    draw_rect(sx + 1, sy + 9 + leg_r, 8, 8, ink);
+    draw_rect(sx + 2, sy + 9 + leg_r, 6, 6, lo);
+
+    /* Glossy visor with specular highlight */
+    float vx = (p->facing >= 0) ? (sx - 2) : (sx - 12);
+    draw_rect(vx - 1, sy - 12 + bob, 15, 10, ink);
+    draw_rect(vx,     sy - 11 + bob, 13, 8,  visor_dark);
+    draw_rect(vx,     sy - 11 + bob, 13, 5,  visor_hi);
+    draw_rect(vx + 2, sy - 10 + bob, 6,  2,  visor_shine);
+
+    /* Crisp shadowed name plate */
+    float nw = (float)strlen(p->name) * 8.0f;
+    draw_text_shadow(sx - nw * 0.5f, sy - 30 + bob, 2.0f,
+                     p->role == ROLE_IMPOSTOR ? C(255, 84, 84, 128) : C(242, 246, 255, 128),
+                     p->name);
 }
 
 static void draw_dead_body(float sx, float sy, uint8_t color_id) {
-    uint64_t body = g_suit_colors[color_id % MAX_PLAYERS];
-    draw_rect(sx - 13, sy - 4, 20, 12, body);
-    draw_rect(sx + 5, sy - 1, 8, 5, C(235, 235, 240, 128));
-    draw_border(sx - 16, sy - 8, 32, 20, 2.0f, C(240, 50, 50, 128));
+    uint8_t cid = color_id % MAX_PLAYERS;
+    draw_rect(sx - 15, sy - 6, 24, 16, C(14, 16, 22, 128));
+    draw_rect(sx - 14, sy - 5, 22, 14, g_suit_lo[cid]);
+    draw_rect(sx - 14, sy - 5, 22, 8,  g_suit_hi[cid]);
+    /* Bone sticking out */
+    draw_rect(sx + 6, sy - 2, 10, 6, C(238, 240, 245, 128));
+    draw_rect(sx + 13, sy - 4, 4, 4, C(238, 240, 245, 128));
+    draw_rect(sx + 13, sy + 2, 4, 4, C(238, 240, 245, 128));
+}
+
+static void draw_room_props(const GameState *gs) {
+    float cx = gs->cam_x, cy = gs->cam_y;
+
+    /* Cafeteria round-ish table & benches + Emergency button */
+    draw_rect(590 - cx, 118 - cy, 100, 76, C(102, 112, 130, 128));
+    draw_border(590 - cx, 118 - cy, 100, 76, 3.0f, C(40, 46, 58, 128));
+    draw_rect(626 - cx, 142 - cy, 28, 28, C(200, 208, 222, 128));
+    draw_rect(632 - cx, 148 - cy, 16, 16, C(228, 38, 38, 128));
+
+    /* Reactor glowing blue core */
+    int pulse = (int)(sinf((float)gs->frame_count * 0.1f) * 20.0f);
+    draw_rect(82 - cx, 326 - cy, 52, 88, C(26, 48, 86, 128));
+    draw_rect(92 - cx, 338 - cy, 32, 64, C(60, 175 + pulse, 245, 128));
+
+    /* MedBay scanner pad (green glow) */
+    draw_rect(356 - cx, 286 - cy, 48, 48, C(32, 68, 56, 128));
+    draw_rect(364 - cx, 294 - cy, 32, 32, C(68, 210 + (pulse / 2), 140, 128));
+
+    /* Admin swipe table */
+    draw_rect(690 - cx, 372 - cy, 70, 38, C(88, 96, 108, 128));
+    draw_rect(704 - cx, 382 - cy, 42, 18, C(45, 130, 115, 128));
+
+    /* Navigation cockpit windshield looking at stars */
+    draw_rect(1205 - cx, 295 - cy, 24, 150, C(12, 16, 28, 128));
+    draw_border(1205 - cx, 295 - cy, 24, 150, 2.0f, C(100, 150, 210, 128));
+    draw_rect(1214 - cx, 318 - cy, 3, 3, C(240, 245, 255, 128));
+    draw_rect(1218 - cx, 372 - cy, 3, 3, C(240, 245, 255, 128));
+    draw_rect(1212 - cx, 412 - cy, 3, 3, C(240, 245, 255, 128));
+
+    /* Electrical cables & panel */
+    draw_rect(288 - cx, 472 - cy, 32, 46, C(46, 52, 62, 128));
+    draw_rect(294 - cx, 480 - cy, 20, 6, C(230, 60, 50, 128));
+    draw_rect(294 - cx, 492 - cy, 20, 6, C(60, 135, 235, 128));
+    draw_rect(294 - cx, 504 - cy, 20, 6, C(240, 215, 55, 128));
+
+    /* Security monitors */
+    draw_rect(225 - cx, 298 - cy, 44, 20, C(34, 42, 54, 128));
+    draw_rect(230 - cx, 302 - cy, 14, 12, C(70, 185, 160, 128));
+    draw_rect(249 - cx, 302 - cy, 14, 12, C(70, 185, 160, 128));
 }
 
 int render_init(void) {
@@ -163,18 +257,19 @@ int render_init(void) {
 }
 
 static void render_menu(const GameState *gs) {
-    gsKit_clear(g_gs, C(10, 14, 26, 128));
-    for (int i = 0; i < 24; i++) {
-        float sx = (float)((i * 97 + gs->frame_count / 3) % SCREEN_WIDTH);
+    gsKit_clear(g_gs, C(6, 8, 16, 128));
+    for (int i = 0; i < 28; i++) {
+        float sx = (float)((i * 89 + gs->frame_count / 2) % SCREEN_WIDTH);
         float sy = (float)((i * 53) % SCREEN_HEIGHT);
-        draw_rect(sx, sy, 2, 2, C(210, 225, 255, 128));
+        float sz = (i % 5 == 0) ? 3.0f : 2.0f;
+        draw_rect(sx, sy, sz, sz, C(215, 228, 255, 128));
     }
 
-    draw_text(160, 40, 4.0f, C(235, 55, 55, 128), "AMONG PS2");
-    draw_text(122, 78, 2.0f, C(180, 200, 230, 128), "SKELD LAYOUT - NO MUSIC");
+    draw_text_shadow(150, 34, 4.0f, C(235, 52, 52, 128), "AMONG PS2");
+    draw_text_shadow(130, 74, 2.0f, C(155, 205, 240, 128), "SKELD EDITION - NO MUSIC");
 
-    draw_rect(96, 112, 448, 262, C(20, 28, 46, 128));
-    draw_border(96, 112, 448, 262, 2.0f, C(70, 130, 210, 128));
+    draw_rect(90, 108, 460, 266, C(16, 24, 40, 128));
+    draw_border(90, 108, 460, 266, 3.0f, C(78, 145, 225, 128));
 
     const char *mode_txt = net_mode_label(gs->net_mode);
     char bots_txt[32], imp_txt[32], ip_txt[40];
@@ -187,17 +282,29 @@ static void render_menu(const GameState *gs) {
         mode_txt, bots_txt, imp_txt, ip_txt, "START GAME (PRESS START)"
     };
     for (int i = 0; i < 5; i++) {
-        uint64_t col = (gs->menu_cursor == i) ? C(255, 230, 90, 128) : C(220, 230, 242, 128);
+        uint64_t col = (gs->menu_cursor == i) ? C(255, 232, 88, 128) : C(222, 232, 245, 128);
         if (gs->menu_cursor == i) {
-            draw_rect(114, 140 + i * 42 - 6, 412, 28, C(45, 76, 130, 128));
+            draw_rect(108, 136 + i * 44 - 6, 424, 30, C(42, 74, 132, 128));
+            draw_border(108, 136 + i * 44 - 6, 424, 30, 2.0f, C(255, 232, 88, 128));
         }
-        draw_text(128, 140 + i * 42, 2.0f, col, labels[i]);
+        draw_text(124, 136 + i * 44, 2.0f, col, labels[i]);
     }
 
     draw_text(112, 390, 2.0f, C(165, 185, 210, 128), "DPAD:MOVE  X/O:IP  START:PLAY");
-    draw_text(98, 418, 1.5f, C(120, 135, 158, 128), "AMONG US IS TRADEMARK OF INNERSLOTH LLC");
+    draw_text(88, 418, 1.5f, C(120, 135, 158, 128), "AMONG US IS TRADEMARK OF INNERSLOTH LLC");
     if (gs->status_msg[0]) {
         draw_text(120, 430, 1.8f, C(255, 130, 100, 128), (const char *)gs->status_msg);
+    }
+}
+
+static void draw_action_button(float x, float y, const char *label, uint64_t col, int cd) {
+    draw_rect(x, y, 66, 36, C(22, 26, 36, 128));
+    draw_border(x, y, 66, 36, 2.0f, col);
+    draw_text(x + 8, y + 12, 2.0f, col, label);
+    if (cd > 0) {
+        char buf[8];
+        snprintf(buf, sizeof(buf), "%d", cd);
+        draw_text_shadow(x + 24, y - 16, 2.0f, C(255, 235, 120, 128), buf);
     }
 }
 
@@ -206,47 +313,90 @@ static void render_world(const GameState *gs) {
     const RoomDef *rooms = game_get_rooms(&rcount);
     const WallRect *walls = game_get_walls(&wcount);
 
-    gsKit_clear(g_gs, C(12, 14, 22, 128));
+    /* Deep space outside the ship */
+    gsKit_clear(g_gs, C(6, 8, 16, 128));
+    for (int i = 0; i < 18; i++) {
+        float sx = (float)((i * 113 + gs->frame_count / 4) % SCREEN_WIDTH);
+        float sy = (float)((i * 67) % SCREEN_HEIGHT);
+        draw_rect(sx, sy, 2, 2, C(195, 212, 245, 128));
+    }
 
+    /* Connecting steel corridors linking all 14 rooms (The Skeld layout) */
+    {
+        static const struct { float x, y, w, h; } halls[] = {
+            { 230, 108, 265, 68 }, /* Upper Engine <-> Cafeteria */
+            { 785, 108,  90, 68 }, /* Cafeteria <-> Weapons */
+            { 595, 255,  90, 250 }, /* Cafeteria <-> Admin/Storage */
+            {  92, 235,  88, 290 }, /* Upper Engine <-> Reactor <-> Lower Engine */
+            { 225, 285,  95, 65 }, /* West Hallway <-> MedBay/Security */
+            { 230, 560,  55, 65 }, /* Lower Engine <-> Electrical */
+            { 230, 625, 235, 65 }, /* Lower Engine/Electrical <-> Storage */
+            { 425, 360,  50, 155 }, /* MedBay <-> Storage/Electrical corridor */
+            { 560, 360,  95, 65 }, /* Central Hall <-> Admin */
+            { 655, 585,  45, 70 }, /* Storage <-> Comms */
+            { 655, 560, 235, 65 }, /* Storage <-> Shields */
+            { 810, 330,  55, 65 }, /* Admin <-> O2 */
+            { 995, 310,  80, 68 }, /* O2 <-> Navigation */
+            { 920, 215,  70, 65 }, /* Weapons <-> O2 */
+            { 995, 405,  70, 130 }, /* O2/Navigation <-> Shields */
+            {1080, 475,  65, 105 }  /* Navigation <-> Shields */
+        };
+        int hcount = (int)(sizeof(halls) / sizeof(halls[0]));
+        for (int i = 0; i < hcount; i++) {
+            float hx = halls[i].x - gs->cam_x;
+            float hy = halls[i].y - gs->cam_y;
+            draw_rect(hx, hy, halls[i].w, halls[i].h, C(58, 64, 76, 128));
+            draw_border(hx, hy, halls[i].w, halls[i].h, 2.0f, C(32, 37, 48, 128));
+        }
+    }
+
+    /* Room floors with clean panel trim */
     for (int i = 0; i < rcount; i++) {
         float x = rooms[i].x - gs->cam_x;
         float y = rooms[i].y - gs->cam_y;
         draw_rect(x, y, rooms[i].w, rooms[i].h, COL_ARGB(rooms[i].floor_col));
-        draw_text(x + 10, y + 10, 2.0f, C(210, 220, 235, 128), rooms[i].name);
+        draw_border(x, y, rooms[i].w, rooms[i].h, 2.0f, C(34, 40, 52, 128));
+        draw_text_shadow(x + 12, y + 10, 2.0f, C(222, 230, 244, 128), rooms[i].name);
     }
+
+    draw_room_props(gs);
+
+    /* Hull walls with beveled metallic top edge */
     for (int i = 0; i < wcount; i++) {
         float x = walls[i].x - gs->cam_x;
         float y = walls[i].y - gs->cam_y;
-        draw_rect(x, y, walls[i].w, walls[i].h, C(28, 32, 46, 128));
-        draw_border(x, y, walls[i].w, walls[i].h, 2.0f, C(96, 108, 138, 128));
+        draw_rect(x, y, walls[i].w, walls[i].h, C(36, 42, 58, 128));
+        draw_rect(x, y, walls[i].w, 4, C(82, 94, 122, 128));
+        draw_border(x, y, walls[i].w, walls[i].h, 1.0f, C(16, 20, 28, 128));
     }
 
-    /* Cafeteria emergency table button */
-    draw_rect(630 - gs->cam_x, 150 - gs->cam_y, 20, 20, C(220, 42, 42, 128));
-    draw_border(628 - gs->cam_x, 148 - gs->cam_y, 24, 24, 2.0f, C(240, 240, 245, 128));
-
+    /* Vents */
     for (int i = 0; i < MAX_VENTS; i++) {
         float vx = gs->vents[i].x - gs->cam_x;
         float vy = gs->vents[i].y - gs->cam_y;
-        draw_rect(vx - 14, vy - 10, 28, 20, C(65, 72, 84, 128));
-        draw_rect(vx - 10, vy - 6, 20, 3, C(22, 26, 34, 128));
-        draw_rect(vx - 10, vy - 1, 20, 3, C(22, 26, 34, 128));
-        draw_rect(vx - 10, vy + 4, 20, 3, C(22, 26, 34, 128));
+        draw_rect(vx - 15, vy - 11, 30, 22, C(88, 96, 112, 128));
+        draw_border(vx - 15, vy - 11, 30, 22, 2.0f, C(26, 30, 38, 128));
+        draw_rect(vx - 10, vy - 6, 20, 3, C(20, 24, 32, 128));
+        draw_rect(vx - 10, vy - 1, 20, 3, C(20, 24, 32, 128));
+        draw_rect(vx - 10, vy + 4, 20, 3, C(20, 24, 32, 128));
     }
 
+    /* Task glowing stations */
     for (int i = 0; i < MAX_TASKS_PER_GAME; i++) {
         if (gs->tasks[i].done) continue;
         float tx = gs->tasks[i].x - gs->cam_x;
         float ty = gs->tasks[i].y - gs->cam_y;
-        draw_rect(tx - 12, ty - 12, 24, 24, C(240, 205, 50, 128));
-        draw_border(tx - 13, ty - 13, 26, 26, 2.0f, C(255, 245, 140, 128));
+        draw_rect(tx - 13, ty - 13, 26, 26, C(245, 208, 48, 128));
+        draw_border(tx - 14, ty - 14, 28, 28, 2.0f, C(255, 248, 165, 128));
     }
 
+    /* Dead bodies */
     for (int i = 0; i < MAX_BODIES; i++) {
         if (!gs->bodies[i].active) continue;
         draw_dead_body(gs->bodies[i].x - gs->cam_x, gs->bodies[i].y - gs->cam_y, gs->bodies[i].color_id);
     }
 
+    /* Astronauts */
     for (uint8_t i = 0; i < gs->player_count; i++) {
         const Player *p = &gs->players[i];
         if (!p->active || p->in_vent) continue;
@@ -254,6 +404,7 @@ static void render_world(const GameState *gs) {
         draw_astronaut(p->x - gs->cam_x, p->y - gs->cam_y, p);
     }
 
+    /* Lights-out darkness border for Crewmates */
     if (gs->sabotage_type == SAB_LIGHTS && gs->players[gs->local_player_id].role == ROLE_CREWMATE) {
         draw_rect(0, 0, SCREEN_WIDTH, 110, C(4, 4, 8, 128));
         draw_rect(0, 338, SCREEN_WIDTH, 110, C(4, 4, 8, 128));
@@ -261,119 +412,129 @@ static void render_world(const GameState *gs) {
         draw_rect(490, 110, 150, 228, C(4, 4, 8, 128));
     }
 
-    draw_rect(14, 12, 230, 22, C(16, 20, 30, 128));
-    draw_border(14, 12, 230, 22, 2.0f, C(180, 195, 210, 128));
+    /* Sleek top-left green Total Tasks bar */
+    draw_rect(12, 10, 244, 26, C(22, 26, 36, 128));
+    draw_border(12, 10, 244, 26, 2.0f, C(200, 212, 228, 128));
     float pct = (gs->total_tasks_goal > 0) ? (float)gs->total_tasks_done / (float)gs->total_tasks_goal : 0.0f;
     if (pct > 1.0f) pct = 1.0f;
-    draw_rect(17, 15, 224.0f * pct, 16, C(52, 205, 86, 128));
-    draw_text(22, 18, 2.0f, C(250, 250, 255, 128), "TASKS");
+    draw_rect(16, 14, 236.0f * pct, 18, C(62, 218, 92, 128));
+    draw_text_shadow(22, 18, 2.0f, C(250, 252, 255, 128), "TOTAL TASKS");
 
+    /* Role & Room label */
     const Player *lp = &gs->players[gs->local_player_id];
-    draw_text(440, 14, 2.0f,
-              lp->role == ROLE_IMPOSTOR ? C(255, 80, 80, 128) : C(110, 225, 255, 128),
-              lp->role == ROLE_IMPOSTOR ? "IMPOSTOR" : "CREWMATE");
-    draw_text(420, 34, 2.0f, C(210, 220, 235, 128), game_room_name(game_room_from_pos(lp->x, lp->y)));
+    draw_text_shadow(442, 12, 2.0f,
+                     lp->role == ROLE_IMPOSTOR ? C(255, 76, 76, 128) : C(110, 232, 255, 128),
+                     lp->role == ROLE_IMPOSTOR ? "IMPOSTOR" : "CREWMATE");
+    draw_text_shadow(412, 34, 2.0f, C(220, 230, 244, 128), game_room_name(game_room_from_pos(lp->x, lp->y)));
 
     if (gs->sabotage_type != SAB_NONE) {
         char stxt[48];
         snprintf(stxt, sizeof(stxt), "SABOTAGE %dS", (int)gs->sabotage_timer);
-        draw_rect(220, 42, 200, 24, C(195, 24, 24, 128));
-        draw_text(242, 49, 2.0f, C(255, 240, 190, 128), stxt);
+        draw_rect(210, 44, 220, 26, C(205, 24, 24, 128));
+        draw_text_shadow(232, 51, 2.0f, C(255, 244, 195, 128), stxt);
     }
 
-    draw_rect(10, 412, 620, 28, C(12, 16, 26, 128));
+    /* Classic Among Us-style bottom-right action buttons */
+    draw_action_button(562, 396, "USE:X",  C(110, 230, 255, 128), 0);
+    draw_action_button(488, 396, "REP:T",  C(255, 185, 65, 128),  0);
     if (lp->role == ROLE_IMPOSTOR) {
-        char kbuf[48];
-        snprintf(kbuf, sizeof(kbuf), "SQ:KILL(%d) O:VENT R1:SAB TRI:REP",
-                 (int)ceilf(lp->kill_cooldown));
-        draw_text(22, 421, 2.0f, C(255, 185, 185, 128), kbuf);
-    } else {
-        draw_text(22, 421, 2.0f, C(200, 235, 255, 128), "X:TASK  TRI:REPORT  SEL:MAP");
+        draw_action_button(414, 396, "KILL:S", C(255, 70, 70, 128), (int)ceilf(lp->kill_cooldown));
+        draw_action_button(340, 396, "VENT:O", C(195, 205, 225, 128), 0);
+        draw_action_button(266, 396, "SAB:R1", C(235, 110, 60, 128), (int)ceilf(gs->sabotage_cooldown));
     }
 
     if (gs->status_msg[0]) {
-        draw_rect(150, 72, 340, 26, C(16, 16, 24, 128));
-        draw_text(164, 80, 2.0f, C(255, 240, 120, 128), (const char *)gs->status_msg);
+        draw_rect(150, 72, 340, 26, C(16, 18, 28, 128));
+        draw_border(150, 72, 340, 26, 2.0f, C(245, 215, 75, 128));
+        draw_text(164, 80, 2.0f, C(255, 242, 130, 128), (const char *)gs->status_msg);
     }
 
     if (gs->show_minimap) {
-        float mx = 120, my = 84, mw = 400, mh = 260;
-        draw_rect(mx, my, mw, mh, C(12, 20, 34, 128));
-        draw_border(mx, my, mw, mh, 2.0f, C(90, 180, 240, 128));
+        float mx = 110, my = 80, mw = 420, mh = 270;
+        draw_rect(mx, my, mw, mh, C(12, 22, 38, 128));
+        draw_border(mx, my, mw, mh, 3.0f, C(96, 192, 248, 128));
         float sx = mw / (float)WORLD_WIDTH;
         float sy = mh / (float)WORLD_HEIGHT;
         for (int i = 0; i < rcount; i++) {
             draw_rect(mx + rooms[i].x * sx, my + rooms[i].y * sy,
-                      rooms[i].w * sx, rooms[i].h * sy, C(60, 82, 112, 128));
+                      rooms[i].w * sx, rooms[i].h * sy, C(68, 92, 126, 128));
+            draw_border(mx + rooms[i].x * sx, my + rooms[i].y * sy,
+                        rooms[i].w * sx, rooms[i].h * sy, 1.0f, C(140, 175, 215, 128));
         }
         for (int i = 0; i < MAX_TASKS_PER_GAME; i++) {
             if (!gs->tasks[i].done) {
-                draw_rect(mx + gs->tasks[i].x * sx - 2, my + gs->tasks[i].y * sy - 2, 5, 5, C(255, 225, 45, 128));
+                draw_rect(mx + gs->tasks[i].x * sx - 3, my + gs->tasks[i].y * sy - 3, 6, 6, C(255, 225, 45, 128));
             }
         }
-        draw_rect(mx + lp->x * sx - 3, my + lp->y * sy - 3, 7, 7, C(255, 65, 65, 128));
-        draw_text(mx + 12, my + 8, 2.0f, C(220, 240, 255, 128), "THE SKELD MAP");
+        draw_rect(mx + lp->x * sx - 4, my + lp->y * sy - 4, 8, 8, C(255, 62, 62, 128));
+        draw_text_shadow(mx + 12, my + 8, 2.0f, C(228, 244, 255, 128), "THE SKELD MAP");
     }
 }
 
 static void render_task_overlay(const GameState *gs) {
     render_world(gs);
-    draw_rect(140, 120, 360, 200, C(20, 28, 42, 128));
-    draw_border(140, 120, 360, 200, 3.0f, C(240, 210, 60, 128));
+    draw_rect(136, 118, 368, 206, C(22, 30, 46, 128));
+    draw_border(136, 118, 368, 206, 3.0f, C(245, 212, 58, 128));
     const char *lbl = (gs->active_task_idx >= 0) ? gs->tasks[gs->active_task_idx].label : "TASK";
-    draw_text(195, 148, 2.5f, C(255, 240, 150, 128), lbl);
-    draw_rect(175, 206, 290, 30, C(10, 12, 18, 128));
-    draw_rect(179, 210, 282.0f * gs->task_progress, 22, C(55, 215, 90, 128));
-    draw_text(182, 260, 2.0f, C(220, 230, 240, 128), "PRESS X   O: CANCEL");
+    draw_text_shadow(175, 148, 2.4f, C(255, 242, 148, 128), lbl);
+    draw_rect(170, 206, 300, 32, C(10, 12, 18, 128));
+    draw_rect(174, 210, 292.0f * gs->task_progress, 24, C(60, 220, 95, 128));
+    draw_text(182, 264, 2.0f, C(224, 232, 244, 128), "PRESS X   O: CANCEL");
 }
 
 static void render_meeting(const GameState *gs) {
     gsKit_clear(g_gs, C(24, 30, 44, 128));
-    draw_rect(54, 28, 532, 392, C(205, 215, 228, 128));
-    draw_border(54, 28, 532, 392, 4.0f, C(52, 66, 86, 128));
+    draw_rect(50, 24, 540, 400, C(204, 216, 232, 128));
+    draw_border(50, 24, 540, 400, 4.0f, C(52, 66, 86, 128));
 
     char hdr[48];
-    snprintf(hdr, sizeof(hdr), "VOTE (%dS)", (int)ceilf(gs->meeting_timer));
-    draw_text(220, 46, 3.0f, C(30, 38, 52, 128), hdr);
+    snprintf(hdr, sizeof(hdr), "WHO IS THE IMPOSTOR? (%dS)", (int)ceilf(gs->meeting_timer));
+    draw_text(122, 42, 2.4f, C(30, 38, 52, 128), hdr);
 
     for (uint8_t i = 0; i < gs->player_count; i++) {
         const Player *p = &gs->players[i];
-        float ry = 88 + i * 32;
-        uint64_t bg = (gs->meeting_cursor == i) ? C(255, 230, 120, 128) : C(235, 240, 246, 128);
+        float ry = 84 + i * 33;
+        uint64_t bg = (gs->meeting_cursor == i) ? C(255, 230, 120, 128) : C(238, 242, 248, 128);
         if (!p->alive) bg = C(145, 150, 158, 128);
-        draw_rect(82, ry, 476, 26, bg);
-        draw_rect(90, ry + 5, 16, 16, g_suit_colors[p->color_id % MAX_PLAYERS]);
-        draw_text(118, ry + 8, 2.0f, C(25, 30, 40, 128), p->name);
-        if (!p->alive) draw_text(300, ry + 8, 2.0f, C(150, 30, 30, 128), "DEAD");
-        else if (p->has_voted) draw_text(300, ry + 8, 2.0f, C(30, 125, 50, 128), "VOTED");
+        draw_rect(76, ry, 488, 27, bg);
+        draw_border(76, ry, 488, 27, 1.0f, C(96, 110, 128, 128));
+        /* Mini avatar icon */
+        draw_rect(86, ry + 5, 16, 17, g_suit_hi[p->color_id % MAX_PLAYERS]);
+        draw_rect(94, ry + 7, 8, 6, C(152, 224, 248, 128));
+        draw_text(118, ry + 9, 2.0f, C(25, 30, 40, 128), p->name);
+        if (!p->alive) draw_text(310, ry + 9, 2.0f, C(165, 28, 28, 128), "DEAD");
+        else if (p->has_voted) draw_text(310, ry + 9, 2.0f, C(28, 132, 52, 128), "VOTED");
     }
 
-    float sy = 88 + gs->player_count * 32 + 6;
-    uint64_t sbg = (gs->meeting_cursor == gs->player_count) ? C(255, 230, 120, 128) : C(180, 192, 205, 128);
-    draw_rect(82, sy, 476, 28, sbg);
-    draw_text(260, sy + 9, 2.0f, C(25, 30, 40, 128), "SKIP VOTE");
-    draw_text(136, 396, 2.0f, C(40, 48, 60, 128), "UP/DOWN: SELECT   X: VOTE");
+    float sy = 84 + gs->player_count * 33 + 8;
+    uint64_t sbg = (gs->meeting_cursor == gs->player_count) ? C(255, 230, 120, 128) : C(180, 194, 208, 128);
+    draw_rect(76, sy, 488, 28, sbg);
+    draw_text(255, sy + 9, 2.0f, C(25, 30, 40, 128), "SKIP VOTE");
+    draw_text(142, 398, 2.0f, C(40, 48, 60, 128), "UP/DOWN: SELECT   X: VOTE");
 }
 
 static void render_eject(const GameState *gs) {
     gsKit_clear(g_gs, C(6, 8, 16, 128));
+    for (int i = 0; i < 24; i++) {
+        draw_rect((float)((i * 79) % SCREEN_WIDTH), (float)((i * 47) % SCREEN_HEIGHT), 2, 2, C(220, 235, 255, 128));
+    }
     char msg[64];
     if (gs->ejected_player < 0) {
-        snprintf(msg, sizeof(msg), "SKIPPED / TIE");
+        snprintf(msg, sizeof(msg), "NO ONE WAS EJECTED (SKIP)");
     } else {
         const Player *ep = &gs->players[gs->ejected_player];
-        snprintf(msg, sizeof(msg), "%s WAS %sIMPOSTOR",
+        snprintf(msg, sizeof(msg), "%s WAS %sTHE IMPOSTOR",
                  ep->name, gs->ejected_was_imp ? "" : "NOT ");
     }
-    draw_text(160, 210, 2.5f, C(240, 245, 255, 128), msg);
+    draw_text_shadow(130, 210, 2.5f, C(245, 248, 255, 128), msg);
 }
 
 static void render_game_over(const GameState *gs) {
-    gsKit_clear(g_gs, gs->winner_role == ROLE_CREWMATE ? C(16, 52, 92, 128) : C(82, 14, 18, 128));
-    draw_text(180, 160, 4.0f, C(255, 245, 200, 128),
-              gs->winner_role == ROLE_CREWMATE ? "VICTORY" : "DEFEAT");
-    draw_text(165, 220, 2.5f, C(230, 235, 245, 128),
-              gs->winner_role == ROLE_CREWMATE ? "CREWMATES WIN!" : "IMPOSTORS WIN!");
+    gsKit_clear(g_gs, gs->winner_role == ROLE_CREWMATE ? C(16, 56, 102, 128) : C(88, 14, 18, 128));
+    draw_text_shadow(180, 155, 4.0f, C(255, 245, 200, 128),
+                     gs->winner_role == ROLE_CREWMATE ? "VICTORY" : "DEFEAT");
+    draw_text_shadow(165, 218, 2.5f, C(230, 235, 245, 128),
+                     gs->winner_role == ROLE_CREWMATE ? "CREWMATES WIN!" : "IMPOSTORS WIN!");
     draw_text(155, 290, 2.0f, C(200, 215, 230, 128), "START: RETRY   SELECT: MENU");
 }
 

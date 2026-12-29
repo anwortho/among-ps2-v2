@@ -11,12 +11,11 @@
 #include "net.h"
 #include "render.h"
 
-/* DualShock 2 pad DMA buffer */
 static char padBuf[256] __attribute__((aligned(64)));
 
 static float normalize_axis(unsigned char raw) {
     float v = ((float)raw - 128.0f) / 128.0f;
-    return (v > -0.22f && v < 0.22f) ? 0.0f : v;
+    return (v > -0.30f && v < 0.30f) ? 0.0f : v;
 }
 
 int main(int argc, char *argv[]) {
@@ -24,10 +23,8 @@ int main(int argc, char *argv[]) {
     (void)argv;
     SifInitRpc(0);
 
-    /* Init screen FIRST so image always shows even if pad/net takes time */
     render_init();
 
-    /* Mandatory IOP modules for DualShock 2 (prevents hang/black screen!) */
     SifLoadModule("rom0:SIO2MAN", 0, NULL);
     SifLoadModule("rom0:PADMAN", 0, NULL);
 
@@ -36,7 +33,7 @@ int main(int argc, char *argv[]) {
     srand((unsigned int)time(NULL));
 
     GameState gs;
-    game_init(&gs, 5); /* Default: 1 local player + 5 smart AI bots */
+    game_init(&gs, 5);
     ai_init();
 
     struct padButtonStatus buttons;
@@ -54,8 +51,14 @@ int main(int argc, char *argv[]) {
                     uint32_t new_pad = paddata & ~prev_btn;
                     prev_btn = paddata;
 
-                    mx = normalize_axis(buttons.ljoy_h);
-                    my = normalize_axis(buttons.ljoy_v);
+                    /* Only read analog stick when pad is actually in DualShock analog mode (0x73/0x79)
+                       and ignore raw 0x00 uninitialized values that cause auto-drift! */
+                    if (gs.frame_count > 15 && (buttons.mode == 0x73 || buttons.mode == 0x79) &&
+                        !(buttons.ljoy_h == 0 && buttons.ljoy_v == 0)) {
+                        mx = normalize_axis(buttons.ljoy_h);
+                        my = normalize_axis(buttons.ljoy_v);
+                    }
+
                     if (paddata & PAD_LEFT)  mx = -1.0f;
                     if (paddata & PAD_RIGHT) mx =  1.0f;
                     if (paddata & PAD_UP)    my = -1.0f;

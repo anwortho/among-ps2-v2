@@ -471,22 +471,39 @@ void game_handle_input(GameState *gs, float move_x, float move_y, uint32_t press
             gs->active_task_idx = -1;
             return;
         }
-        if (pressed_btns & BTN_USE) {
-            gs->task_progress += 0.34f;
+        TaskType tt = (gs->active_task_idx >= 0) ? gs->tasks[gs->active_task_idx].type : TASK_WIRES;
+        int advance = 0;
+        if (tt == TASK_DOWNLOAD) {
+            /* Download / MedBay scan auto-completes once opened! */
+            gs->task_progress += 0.014f;
+        } else if (tt == TASK_KEYPAD) {
+            uint32_t seq[4] = { BTN_UP, BTN_RIGHT, BTN_DOWN, BTN_LEFT };
+            if (pressed_btns & (seq[gs->task_step & 3] | BTN_USE)) advance = 1;
+        } else if (tt == TASK_SWIPE) {
+            if ((gs->task_step % 2 == 0 && (pressed_btns & (BTN_LEFT | BTN_L1 | BTN_USE))) ||
+                (gs->task_step % 2 == 1 && (pressed_btns & (BTN_RIGHT | BTN_R1 | BTN_USE)))) advance = 1;
+        } else if (tt == TASK_TRASH) {
+            if (pressed_btns & (BTN_DOWN | BTN_USE)) advance = 1;
+        } else {
+            if (pressed_btns & BTN_USE) advance = 1;
+        }
+        if (advance) {
+            float step = (tt == TASK_FUEL) ? 0.22f : (tt == TASK_TRASH ? 0.52f : 0.26f);
+            gs->task_progress += step;
             gs->task_step++;
             gs->sfx_flags |= SFX_CLICK;
-            if (gs->task_progress >= 1.0f && gs->active_task_idx >= 0) {
-                gs->tasks[gs->active_task_idx].done = 1;
-                gs->players[gs->local_player_id].tasks_completed++;
-                gs->total_tasks_done++;
-                gs->sfx_flags |= SFX_TASK_DONE;
-                if (net_is_connected()) {
-                    net_send_event(PKT_TASK_DONE, gs->local_player_id, -1, (uint8_t)gs->active_task_idx);
-                }
-                gs->active_task_idx = -1;
-                gs->phase = PHASE_PLAYING;
-                game_set_status(gs, "TASK COMPLETE!", 2.0f);
+        }
+        if (gs->task_progress >= 1.0f && gs->active_task_idx >= 0) {
+            gs->tasks[gs->active_task_idx].done = 1;
+            gs->players[gs->local_player_id].tasks_completed++;
+            gs->total_tasks_done++;
+            gs->sfx_flags |= SFX_TASK_DONE;
+            if (net_is_connected()) {
+                net_send_event(PKT_TASK_DONE, gs->local_player_id, -1, (uint8_t)gs->active_task_idx);
             }
+            gs->active_task_idx = -1;
+            gs->phase = PHASE_PLAYING;
+            game_set_status(gs, "TASK COMPLETE!", 2.0f);
         }
         return;
     }
