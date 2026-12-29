@@ -75,6 +75,7 @@ static void flush_if_full(void) {
 }
 
 static void draw_rect(float x, float y, float w, float h, uint64_t col) {
+    if (x + w < -4.0f || x > SCREEN_WIDTH + 4.0f || y + h < -4.0f || y > SCREEN_HEIGHT + 4.0f) return;
     if (w <= 0 || h <= 0) return;
     if (x >= SCREEN_WIDTH || y >= SCREEN_HEIGHT || x + w <= 0 || y + h <= 0) return;
     int x1 = (int)x, y1 = (int)y, x2 = (int)(x + w), y2 = (int)(y + h);
@@ -123,7 +124,7 @@ static void draw_text_shadow(float x, float y, float scale, uint64_t col, const 
 }
 
 /* Smooth rounded comic-style bean astronaut */
-static void draw_astronaut(float sx, float sy, const Player *p) {
+static void draw_astronaut(float sx, float sy, const Player *p, int viewer_is_impostor) {
     uint8_t cid = p->color_id % MAX_PLAYERS;
     uint64_t hi = g_suit_hi[cid];
     uint64_t lo = g_suit_lo[cid];
@@ -141,6 +142,10 @@ static void draw_astronaut(float sx, float sy, const Player *p) {
     float leg_l = p->is_moving ? sinf(p->walk_anim) * 3.5f : 0.0f;
     float leg_r = -leg_l;
 
+    /* Walk dust puff */
+    if (p->is_moving && ((int)(p->walk_anim * 2.0f) & 1)) {
+        draw_rect(sx - p->facing * 12.0f, sy + 12.0f, 5, 4, C(165, 175, 192, 128));
+    }
     /* Ground shadow */
     draw_rect(sx - 12, sy + 13, 24, 5, C(18, 22, 30, 128));
 
@@ -176,7 +181,7 @@ static void draw_astronaut(float sx, float sy, const Player *p) {
     /* Crisp shadowed name plate */
     float nw = (float)strlen(p->name) * 8.0f;
     draw_text_shadow(sx - nw * 0.5f, sy - 30 + bob, 2.0f,
-                     p->role == ROLE_IMPOSTOR ? C(255, 84, 84, 128) : C(242, 246, 255, 128),
+                     (viewer_is_impostor && p->role == ROLE_IMPOSTOR) ? C(255, 84, 84, 128) : C(242, 246, 255, 128),
                      p->name);
 }
 
@@ -193,43 +198,57 @@ static void draw_dead_body(float sx, float sy, uint8_t color_id) {
 
 static void draw_room_props(const GameState *gs) {
     float cx = gs->cam_x, cy = gs->cam_y;
-
-    /* Cafeteria round-ish table & benches + Emergency button */
-    draw_rect(590 - cx, 118 - cy, 100, 76, C(102, 112, 130, 128));
-    draw_border(590 - cx, 118 - cy, 100, 76, 3.0f, C(40, 46, 58, 128));
-    draw_rect(626 - cx, 142 - cy, 28, 28, C(200, 208, 222, 128));
-    draw_rect(632 - cx, 148 - cy, 16, 16, C(228, 38, 38, 128));
-
-    /* Reactor glowing blue core */
     int pulse = (int)(sinf((float)gs->frame_count * 0.1f) * 20.0f);
-    draw_rect(82 - cx, 326 - cy, 52, 88, C(26, 48, 86, 128));
-    draw_rect(92 - cx, 338 - cy, 32, 64, C(60, 175 + pulse, 245, 128));
 
-    /* MedBay scanner pad (green glow) */
-    draw_rect(356 - cx, 286 - cy, 48, 48, C(32, 68, 56, 128));
-    draw_rect(364 - cx, 294 - cy, 32, 32, C(68, 210 + (pulse / 2), 140, 128));
+    /* Cafeteria table (matches wall 895,182,130,100) + Emergency button */
+    draw_rect(895 - cx, 182 - cy, 130, 100, C(104, 114, 134, 128));
+    draw_border(895 - cx, 182 - cy, 130, 100, 3.0f, C(36, 42, 54, 128));
+    draw_rect(942 - cx, 214 - cy, 36, 36, C(208, 216, 232, 128));
+    draw_rect(948 - cx, 220 - cy, 24, 24, C(232, 42, 42, 128));
 
-    /* Admin swipe table */
-    draw_rect(690 - cx, 372 - cy, 70, 38, C(88, 96, 108, 128));
-    draw_rect(704 - cx, 382 - cy, 42, 18, C(45, 130, 115, 128));
+    /* Reactor glowing blue core (room 60,405,210,315) */
+    draw_rect(120 - cx, 495 - cy, 84, 120, C(26, 48, 86, 128));
+    draw_rect(136 - cx, 512 - cy, 52, 86, C(60, 175 + pulse, 245, 128));
 
-    /* Navigation cockpit windshield looking at stars */
-    draw_rect(1205 - cx, 295 - cy, 24, 150, C(12, 16, 28, 128));
-    draw_border(1205 - cx, 295 - cy, 24, 150, 2.0f, C(100, 150, 210, 128));
-    draw_rect(1214 - cx, 318 - cy, 3, 3, C(240, 245, 255, 128));
-    draw_rect(1218 - cx, 372 - cy, 3, 3, C(240, 245, 255, 128));
-    draw_rect(1212 - cx, 412 - cy, 3, 3, C(240, 245, 255, 128));
+    /* MedBay scanner pad (room 472,360,210,218) */
+    draw_rect(534 - cx, 430 - cy, 72, 72, C(32, 68, 56, 128));
+    draw_rect(546 - cx, 442 - cy, 48, 48, C(68, 210 + (pulse / 2), 140, 128));
 
-    /* Electrical cables & panel */
-    draw_rect(288 - cx, 472 - cy, 32, 46, C(46, 52, 62, 128));
-    draw_rect(294 - cx, 480 - cy, 20, 6, C(230, 60, 50, 128));
-    draw_rect(294 - cx, 492 - cy, 20, 6, C(60, 135, 235, 128));
-    draw_rect(294 - cx, 504 - cy, 20, 6, C(240, 215, 55, 128));
+    /* Admin swipe table (room 975,488,248,218) */
+    draw_rect(1038 - cx, 558 - cy, 105, 56, C(88, 96, 108, 128));
+    draw_rect(1058 - cx, 572 - cy, 64, 28, C(45, 138, 118, 128));
 
-    /* Security monitors */
-    draw_rect(225 - cx, 298 - cy, 44, 20, C(34, 42, 54, 128));
-    draw_rect(230 - cx, 302 - cy, 14, 12, C(70, 185, 160, 128));
-    draw_rect(249 - cx, 302 - cy, 14, 12, C(70, 185, 160, 128));
+    /* Navigation cockpit windshield looking at stars (room 1605,390,248,330) */
+    draw_rect(1802 - cx, 442 - cy, 34, 225, C(12, 16, 28, 128));
+    draw_border(1802 - cx, 442 - cy, 34, 225, 2.0f, C(100, 150, 210, 128));
+    draw_rect(1816 - cx, 476 - cy, 4, 4, C(240, 245, 255, 128));
+    draw_rect(1822 - cx, 558 - cy, 4, 4, C(240, 245, 255, 128));
+    draw_rect(1812 - cx, 618 - cy, 4, 4, C(240, 245, 255, 128));
+
+    /* Electrical cables & panel (room 412,682,232,262) */
+    draw_rect(476 - cx, 770 - cy, 48, 68, C(46, 52, 62, 128));
+    draw_rect(486 - cx, 782 - cy, 28, 8, C(230, 60, 50, 128));
+    draw_rect(486 - cx, 800 - cy, 28, 8, C(60, 135, 235, 128));
+    draw_rect(486 - cx, 818 - cy, 28, 8, C(240, 215, 55, 128));
+
+    /* Security monitors (room 315,428,172,195) */
+    draw_rect(352 - cx, 468 - cy, 66, 30, C(34, 42, 54, 128));
+    draw_rect(360 - cx, 474 - cy, 22, 18, C(70, 185, 160, 128));
+    draw_rect(388 - cx, 474 - cy, 22, 18, C(70, 185, 160, 128));
+
+    /* Storage crates (room 690,750,300,352) */
+    draw_rect(760 - cx, 880 - cy, 52, 46, C(118, 92, 62, 128));
+    draw_border(760 - cx, 880 - cy, 52, 46, 2.0f, C(58, 44, 28, 128));
+    draw_rect(860 - cx, 980 - cy, 56, 48, C(96, 108, 120, 128));
+    draw_border(860 - cx, 980 - cy, 56, 48, 2.0f, C(46, 52, 62, 128));
+
+    /* Weapons console (room 1305,90,300,240) */
+    draw_rect(1418 - cx, 168 - cy, 60, 40, C(42, 68, 72, 128));
+    draw_rect(1428 - cx, 176 - cy, 40, 24, C(82, 220, 140, 128));
+
+    /* Shields glow tiles (room 1328,795,292,262) */
+    draw_rect(1430 - cx, 920 - cy, 70, 46, C(54, 72, 86, 128));
+    draw_rect(1442 - cx, 932 - cy, 46, 22, C(238, 214, 110, 128));
 }
 
 int render_init(void) {
@@ -266,7 +285,7 @@ static void render_menu(const GameState *gs) {
     }
 
     draw_text_shadow(150, 34, 4.0f, C(235, 52, 52, 128), "AMONG PS2");
-    draw_text_shadow(118, 74, 2.0f, C(155, 205, 240, 128), "SKELD V3.2  -  SFX ONLY");
+    draw_text_shadow(118, 74, 2.0f, C(155, 205, 240, 128), "SKELD V3.3  -  SFX ONLY");
     /* Animated floating astronauts in background */
     for (int f = 0; f < 4; f++) {
         float fx = (float)(((int)(gs->frame_count / (f + 2)) + f * 170) % 660) - 20.0f;
@@ -372,8 +391,8 @@ static void render_world(const GameState *gs) {
     for (int i = 0; i < wcount; i++) {
         float x = walls[i].x - gs->cam_x;
         float y = walls[i].y - gs->cam_y;
-        draw_rect(x, y, walls[i].w, walls[i].h, C(36, 42, 58, 128));
-        draw_rect(x, y, walls[i].w, 4, C(82, 94, 122, 128));
+        draw_rect(x, y, walls[i].w, walls[i].h, C(28, 34, 48, 128));
+        draw_rect(x, y, walls[i].w, 6, C(110, 128, 165, 128));
         draw_border(x, y, walls[i].w, walls[i].h, 1.0f, C(16, 20, 28, 128));
     }
 
@@ -408,7 +427,7 @@ static void render_world(const GameState *gs) {
         const Player *p = &gs->players[i];
         if (!p->active || p->in_vent) continue;
         if (!p->alive && gs->players[gs->local_player_id].alive) continue;
-        draw_astronaut(p->x - gs->cam_x, p->y - gs->cam_y, p);
+        draw_astronaut(p->x - gs->cam_x, p->y - gs->cam_y, p, gs->players[gs->local_player_id].role == ROLE_IMPOSTOR);
     }
 
     /* Lights-out darkness border for Crewmates */
