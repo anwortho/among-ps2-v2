@@ -12,50 +12,50 @@
  * Original procedural code; Among Us & The Skeld are trademarks of Innersloth LLC.
  */
 static const RoomDef g_rooms[MAX_ROOMS] = {
-    { "CAFETERIA",    490,  40, 300, 220, 0xFF5A5D68u }, /* 0  */
-    { "WEAPONS",      870,  60, 200, 160, 0xFF4B565Cu }, /* 1  */
-    { "O2",           860, 275, 145, 130, 0xFF4E6268u }, /* 2  */
-    { "NAVIGATION",  1070, 260, 165, 220, 0xFF45505Eu }, /* 3  */
-    { "SHIELDS",      885, 530, 195, 175, 0xFF4F5C58u }, /* 4  */
-    { "COMMS",        690, 585, 160, 155, 0xFF504E5Cu }, /* 5  */
-    { "STORAGE",      460, 500, 200, 235, 0xFF554F47u }, /* 6  */
-    { "ADMIN",        650, 325, 165, 145, 0xFF585348u }, /* 7  */
-    { "ELECTRICAL",   275, 455, 155, 175, 0xFF54514Cu }, /* 8  */
-    { "LOWER ENGINE",  60, 520, 175, 195, 0xFF4F5560u }, /* 9  */
-    { "SECURITY",     210, 285, 115, 130, 0xFF464E5Au }, /* 10 */
-    { "REACTOR",       40, 270, 140, 210, 0xFF434857u }, /* 11 */
-    { "UPPER ENGINE",  60,  60, 175, 180, 0xFF4F5560u }, /* 12 */
-    { "MEDBAY",       315, 240, 140, 145, 0xFF4E6268u }  /* 13 */
+    { "CAFETERIA",    735,  60, 450, 330, 0xFF5A5D68u }, /* 0  */
+    { "WEAPONS",     1305,  90, 300, 240, 0xFF4B565Cu }, /* 1  */
+    { "O2",          1290, 412, 218, 195, 0xFF4E6268u }, /* 2  */
+    { "NAVIGATION",  1605, 390, 248, 330, 0xFF45505Eu }, /* 3  */
+    { "SHIELDS",     1328, 795, 292, 262, 0xFF4F5C58u }, /* 4  */
+    { "COMMS",       1035, 878, 240, 232, 0xFF504E5Cu }, /* 5  */
+    { "STORAGE",      690, 750, 300, 352, 0xFF554F47u }, /* 6  */
+    { "ADMIN",        975, 488, 248, 218, 0xFF585348u }, /* 7  */
+    { "ELECTRICAL",   412, 682, 232, 262, 0xFF54514Cu }, /* 8  */
+    { "LOWER ENGINE",  90, 780, 262, 292, 0xFF4F5560u }, /* 9  */
+    { "SECURITY",     315, 428, 172, 195, 0xFF464E5Au }, /* 10 */
+    { "REACTOR",       60, 405, 210, 315, 0xFF434857u }, /* 11 */
+    { "UPPER ENGINE",  90,  90, 262, 270, 0xFF4F5560u }, /* 12 */
+    { "MEDBAY",       472, 360, 210, 218, 0xFF4E6268u }  /* 13 */
 };
 
 /* Connecting outer hull + clean interior walls with wide walkable doorways */
 static const WallRect g_walls[] = {
-    {   0,   0, 1280,  28 },
-    {   0, 772, 1280,  28 },
-    {   0,   0,   32, 800 },
-    {1248,   0,   32, 800 },
+    /* Outer hull perimeter */
+    {    0,    0, 1920,  42 },
+    {    0, 1158, 1920,  42 },
+    {    0,    0,   42, 1200 },
+    { 1878,    0,   42, 1200 },
     /* Cafeteria central table */
-    { 595, 122,  90,  68 },
-    /* Cafeteria outer walls with W/E/S doorways */
-    { 480,  28,  14,  88 },
-    { 480, 178,  14,  88 },
-    { 790,  28,  14,  88 },
-    { 790, 178,  14,  88 },
-    { 480, 256, 115,  14 },
-    { 685, 256, 119,  14 },
-    /* West reactor/engine divider */
-    { 235,  28,  14,  95 },
-    { 235, 190,  14,  65 },
-    { 235, 445,  14,  70 },
-    { 235, 585,  14,  75 },
-    /* Central Admin / Storage dividers */
-    { 450, 488,  95,  14 },
-    { 615, 488,  95,  14 },
-    { 820, 315,  14,  95 },
-    /* East Weapons / Nav / Shields dividers */
-    { 860, 224, 100,  14 },
-    {1030, 224, 120,  14 },
-    { 875, 515, 105,  14 }
+    {  895,  182,  130, 100 },
+    /* Cafeteria outer walls with wide 120px W/E/S doorways */
+    {  722,   42,   18, 115 },
+    {  722,  277,   18, 120 },
+    { 1185,   42,   18, 115 },
+    { 1185,  277,   18, 120 },
+    {  722,  384,  170,  18 },
+    { 1028,  384,  175,  18 },
+    /* West Reactor / Upper / Lower dividers (wide doorways) */
+    {  352,   42,   18, 115 },
+    {  352,  280,   18,  95 },
+    {  352,  660,   18,  95 },
+    /* Central Storage / Admin dividers (wide doorways) */
+    {  675,  732,  125,  18 },
+    {  935,  732,  110,  18 },
+    { 1228,  475,   18, 130 },
+    /* East Weapons / O2 / Shields dividers */
+    { 1290,  334,  135,  18 },
+    { 1560,  334,  160,  18 },
+    { 1315,  774,  140,  18 }
 };
 static const int g_wall_count = (int)(sizeof(g_walls) / sizeof(g_walls[0]));
 
@@ -63,8 +63,8 @@ static const char *g_color_names[MAX_PLAYERS] = {
     "RED", "BLUE", "GREEN", "CYAN", "ORANGE", "YELLOW", "PURPLE", "WHITE"
 };
 
-static const float g_sab_fix_x[4] = { 0, 345, 108, 930 };
-static const float g_sab_fix_y[4] = { 0, 540, 370, 340 };
+static const float g_sab_fix_x[4] = { 0, 518, 162, 1395 };
+static const float g_sab_fix_y[4] = { 0, 810, 555, 510 };
 
 static float dist_sq(float x1, float y1, float x2, float y2) {
     float dx = x2 - x1;
@@ -99,8 +99,8 @@ const char *game_room_name(uint8_t room_id) {
 
 int game_can_walk(float x, float y) {
     float r = PLAYER_RADIUS;
-    if (x - r < 32.0f || x + r > WORLD_WIDTH - 32.0f ||
-        y - r < 28.0f || y + r > WORLD_HEIGHT - 28.0f) {
+    if (x - r < 42.0f || x + r > WORLD_WIDTH - 42.0f ||
+        y - r < 42.0f || y + r > WORLD_HEIGHT - 42.0f) {
         return 0;
     }
     for (int i = 0; i < g_wall_count; i++) {
@@ -114,7 +114,7 @@ int game_can_walk(float x, float y) {
 }
 
 int game_is_emergency_near(float x, float y) {
-    return dist_sq(x, y, 640.0f, 160.0f) <= (EMERGENCY_RANGE + 34.0f) * (EMERGENCY_RANGE + 34.0f);
+    return dist_sq(x, y, 960.0f, 232.0f) <= (EMERGENCY_RANGE + 52.0f) * (EMERGENCY_RANGE + 52.0f);
 }
 
 int game_is_sabotage_fix_near(const GameState *gs, float x, float y) {
@@ -147,26 +147,26 @@ void game_set_status(GameState *gs, const char *msg, float seconds) {
 
 static void setup_tasks_and_vents(GameState *gs) {
     const TaskNode init_tasks[MAX_TASKS_PER_GAME] = {
-        { 140, 140, 0, 12, TASK_FUEL,     "UPPER ENGINE FUEL" },
-        { 108, 370, 0, 11, TASK_KEYPAD,   "REACTOR SIMON" },
-        { 140, 610, 0,  9, TASK_FUEL,     "LOWER ENGINE FUEL" },
-        { 380, 310, 0, 13, TASK_DOWNLOAD, "MEDBAY SCAN" },
-        { 345, 540, 0,  8, TASK_WIRES,    "ELECTRICAL WIRING" },
-        { 725, 390, 0,  7, TASK_SWIPE,    "ADMIN CARD SWIPE" },
-        { 965, 135, 0,  1, TASK_TRASH,    "CLEAR ASTEROIDS" },
-        {1145, 365, 0,  3, TASK_DOWNLOAD, "CHART COURSE" }
+        {  210, 210, 0, 12, TASK_FUEL,     "UPPER ENGINE FUEL" },
+        {  162, 555, 0, 11, TASK_KEYPAD,   "REACTOR SIMON" },
+        {  210, 915, 0,  9, TASK_FUEL,     "LOWER ENGINE FUEL" },
+        {  570, 465, 0, 13, TASK_DOWNLOAD, "MEDBAY SCAN" },
+        {  518, 810, 0,  8, TASK_WIRES,    "ELECTRICAL WIRING" },
+        { 1088, 585, 0,  7, TASK_SWIPE,    "ADMIN CARD SWIPE" },
+        { 1448, 202, 0,  1, TASK_TRASH,    "CLEAR ASTEROIDS" },
+        { 1718, 548, 0,  3, TASK_DOWNLOAD, "CHART COURSE" }
     };
     for (int i = 0; i < MAX_TASKS_PER_GAME; i++) gs->tasks[i] = init_tasks[i];
 
     /* Skeld vent triangles: (EngU<->Reactor<->EngL), (Elec<->Sec<->MedBay), (Admin<->Nav<->Shields) */
-    gs->vents[0] = (VentNode){ 105, 185, 1, 12 }; /* Upper Engine -> Reactor */
-    gs->vents[1] = (VentNode){  95, 435, 2, 11 }; /* Reactor -> Lower Engine */
-    gs->vents[2] = (VentNode){ 105, 665, 0,  9 }; /* Lower Engine -> Upper Engine */
-    gs->vents[3] = (VentNode){ 315, 585, 4,  8 }; /* Electrical -> Security */
-    gs->vents[4] = (VentNode){ 255, 345, 5, 10 }; /* Security -> MedBay */
-    gs->vents[5] = (VentNode){ 415, 285, 3, 13 }; /* MedBay -> Electrical */
-    gs->vents[6] = (VentNode){ 740, 195, 7,  0 }; /* Cafeteria -> Weapons/Admin */
-    gs->vents[7] = (VentNode){ 980, 585, 6,  4 }; /* Shields -> Cafeteria */
+    gs->vents[0] = (VentNode){  158, 278, 1, 12 };
+    gs->vents[1] = (VentNode){  142, 652, 2, 11 };
+    gs->vents[2] = (VentNode){  158, 998, 0,  9 };
+    gs->vents[3] = (VentNode){  472, 878, 4,  8 };
+    gs->vents[4] = (VentNode){  382, 518, 5, 10 };
+    gs->vents[5] = (VentNode){  622, 428, 3, 13 };
+    gs->vents[6] = (VentNode){ 1110, 292, 7,  0 };
+    gs->vents[7] = (VentNode){ 1470, 878, 6,  4 };
 }
 
 void game_init(GameState *gs, uint8_t num_bots) {
@@ -199,8 +199,8 @@ void game_init(GameState *gs, uint8_t num_bots) {
         strncpy(p->name, g_color_names[i], sizeof(p->name) - 1);
         p->role = ROLE_CREWMATE;
         p->facing = 1.0f;
-        p->x = 535.0f + (i % 4) * 62.0f;
-        p->y = (i < 4) ? 80.0f : 216.0f;
+        p->x = 805.0f + (i % 4) * 98.0f;
+        p->y = (i < 4) ? 118.0f : 326.0f;
         p->vote_target = -2;
         p->last_seen_player = -1;
         p->last_seen_killer = -1;
@@ -235,8 +235,8 @@ void game_start_match(GameState *gs) {
         p->vote_target = -2;
         p->last_seen_player = -1;
         p->last_seen_killer = -1;
-        p->x = 535.0f + (i % 4) * 62.0f;
-        p->y = (i < 4) ? 80.0f : 216.0f;
+        p->x = 805.0f + (i % 4) * 98.0f;
+        p->y = (i < 4) ? 118.0f : 326.0f;
         p->facing = 1.0f;
     }
 
@@ -343,8 +343,8 @@ void game_trigger_meeting(GameState *gs, uint8_t caller_id, int8_t victim_id) {
         gs->players[i].in_vent = 0;
         gs->players[i].has_voted = 0;
         gs->players[i].vote_target = -2;
-        gs->players[i].x = 535.0f + (i % 4) * 62.0f;
-        gs->players[i].y = (i < 4) ? 80.0f : 216.0f;
+        gs->players[i].x = 805.0f + (i % 4) * 98.0f;
+        gs->players[i].y = (i < 4) ? 118.0f : 326.0f;
     }
     game_log_event(gs, 2, caller_id, game_room_from_pos(gs->players[caller_id].x, gs->players[caller_id].y));
     gs->sfx_flags |= SFX_REPORT;
@@ -491,7 +491,7 @@ void game_handle_input(GameState *gs, float move_x, float move_y, uint32_t press
         int advance = 0;
         if (tt == TASK_DOWNLOAD) {
             /* Download / MedBay scan auto-completes once opened! */
-            gs->task_progress += 0.014f;
+            gs->task_progress += 0.022f;
         } else if (tt == TASK_KEYPAD) {
             uint32_t seq[4] = { BTN_UP, BTN_RIGHT, BTN_DOWN, BTN_LEFT };
             if (pressed_btns & (seq[gs->task_step & 3] | BTN_USE)) advance = 1;
@@ -673,7 +673,7 @@ void game_handle_input(GameState *gs, float move_x, float move_y, uint32_t press
     }
 
     /* R1: Sabotage (Impostor only) */
-    if ((pressed_btns & BTN_R1) && p->role == ROLE_IMPOSTOR) {
+    if ((pressed_btns & BTN_R1) && p->role == ROLE_IMPOSTOR && gs->sabotage_type == SAB_NONE && gs->sabotage_cooldown <= 0.0f) {
         uint8_t st = (uint8_t)((gs->frame_count % 3) + 1);
         game_trigger_sabotage(gs, st);
         if (net_is_connected()) net_send_event(PKT_SABOTAGE, p->id, -1, st);

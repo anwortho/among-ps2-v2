@@ -5,8 +5,8 @@
 #define SCREEN_HEIGHT         448
 
 /* Station world space (compact for PS2 32 MB EE RAM & fast collision) */
-#define WORLD_WIDTH           1280
-#define WORLD_HEIGHT          800
+#define WORLD_WIDTH           1920
+#define WORLD_HEIGHT          1200
 
 #define MAX_PLAYERS           8
 #define MAX_ROOMS             14
@@ -28,17 +28,17 @@
 #define DEFAULT_UDP_PORT      22025
 
 /* Core Among Us tuning */
-#define PLAYER_RADIUS         12.0f
-#define PLAYER_SPEED          2.7f
-#define BOT_SPEED             2.15f
-#define KILL_RANGE            48.0f
-#define REPORT_RANGE          64.0f
-#define TASK_RANGE            52.0f
-#define VENT_RANGE            44.0f
-#define EMERGENCY_RANGE       56.0f
-#define KILL_COOLDOWN_SEC     20.0f
+#define PLAYER_RADIUS         11.0f
+#define PLAYER_SPEED          3.5f
+#define BOT_SPEED             2.75f
+#define KILL_RANGE            72.0f
+#define REPORT_RANGE          88.0f
+#define TASK_RANGE            76.0f
+#define VENT_RANGE            68.0f
+#define EMERGENCY_RANGE       78.0f
+#define KILL_COOLDOWN_SEC     14.0f
 #define EMERGENCY_COOLDOWN    20.0f
-#define SABOTAGE_COOLDOWN     25.0f
+#define SABOTAGE_COOLDOWN     18.0f
 #define SABOTAGE_TIMER_SEC    40.0f
 #define MEETING_TIMER_SEC     45.0f
 #define EJECT_TIMER_SEC       3.5f

@@ -266,7 +266,14 @@ static void render_menu(const GameState *gs) {
     }
 
     draw_text_shadow(150, 34, 4.0f, C(235, 52, 52, 128), "AMONG PS2");
-    draw_text_shadow(130, 74, 2.0f, C(155, 205, 240, 128), "SKELD EDITION - NO MUSIC");
+    draw_text_shadow(118, 74, 2.0f, C(155, 205, 240, 128), "SKELD V3.2  -  SFX ONLY");
+    /* Animated floating astronauts in background */
+    for (int f = 0; f < 4; f++) {
+        float fx = (float)(((int)(gs->frame_count / (f + 2)) + f * 170) % 660) - 20.0f;
+        float fy = 120.0f + f * 72.0f;
+        draw_rect(fx, fy, 16, 20, g_suit_hi[(f * 2) % MAX_PLAYERS]);
+        draw_rect(fx + 8, fy + 4, 8, 6, C(155, 226, 248, 128));
+    }
 
     draw_rect(90, 108, 460, 266, C(16, 24, 40, 128));
     draw_border(90, 108, 460, 266, 3.0f, C(78, 145, 225, 128));
@@ -324,22 +331,22 @@ static void render_world(const GameState *gs) {
     /* Connecting steel corridors linking all 14 rooms (The Skeld layout) */
     {
         static const struct { float x, y, w, h; } halls[] = {
-            { 230, 108, 265, 68 }, /* Upper Engine <-> Cafeteria */
-            { 785, 108,  90, 68 }, /* Cafeteria <-> Weapons */
-            { 595, 255,  90, 250 }, /* Cafeteria <-> Admin/Storage */
-            {  92, 235,  88, 290 }, /* Upper Engine <-> Reactor <-> Lower Engine */
-            { 225, 285,  95, 65 }, /* West Hallway <-> MedBay/Security */
-            { 230, 560,  55, 65 }, /* Lower Engine <-> Electrical */
-            { 230, 625, 235, 65 }, /* Lower Engine/Electrical <-> Storage */
-            { 425, 360,  50, 155 }, /* MedBay <-> Storage/Electrical corridor */
-            { 560, 360,  95, 65 }, /* Central Hall <-> Admin */
-            { 655, 585,  45, 70 }, /* Storage <-> Comms */
-            { 655, 560, 235, 65 }, /* Storage <-> Shields */
-            { 810, 330,  55, 65 }, /* Admin <-> O2 */
-            { 995, 310,  80, 68 }, /* O2 <-> Navigation */
-            { 920, 215,  70, 65 }, /* Weapons <-> O2 */
-            { 995, 405,  70, 130 }, /* O2/Navigation <-> Shields */
-            {1080, 475,  65, 105 }  /* Navigation <-> Shields */
+            {  345, 162, 398, 102 }, /* Upper Engine <-> Cafeteria */
+            { 1178, 162, 135, 102 }, /* Cafeteria <-> Weapons */
+            {  892, 382, 135, 375 }, /* Cafeteria <-> Admin/Storage */
+            {  138, 352, 132, 435 }, /* Upper Engine <-> Reactor <-> Lower Engine */
+            {  338, 428, 142,  98 }, /* West Hallway <-> MedBay/Security */
+            {  345, 840,  82,  98 }, /* Lower Engine <-> Electrical */
+            {  345, 938, 352,  98 }, /* Lower Engine/Electrical <-> Storage */
+            {  638, 540,  75, 232 }, /* MedBay <-> Storage/Electrical */
+            {  840, 540, 142,  98 }, /* Central Hall <-> Admin */
+            {  982, 878,  68, 105 }, /* Storage <-> Comms */
+            {  982, 840, 352,  98 }, /* Storage <-> Shields */
+            { 1215, 495,  82,  98 }, /* Admin <-> O2 */
+            { 1492, 465, 120, 102 }, /* O2 <-> Navigation */
+            { 1380, 322, 105,  98 }, /* Weapons <-> O2 */
+            { 1492, 608, 105, 195 }, /* O2/Navigation <-> Shields */
+            { 1620, 712,  98, 158 }  /* Navigation <-> Shields */
         };
         int hcount = (int)(sizeof(halls) / sizeof(halls[0]));
         for (int i = 0; i < hcount; i++) {
@@ -434,6 +441,35 @@ static void render_world(const GameState *gs) {
         draw_text_shadow(232, 51, 2.0f, C(255, 244, 195, 128), stxt);
     }
 
+    /* Bottom-left KILL icon badge + availability (Impostor) or USE prompt (Crew) */
+    if (lp->role == ROLE_IMPOSTOR && lp->alive) {
+        int has_target = 0;
+        for (uint8_t i = 0; i < gs->player_count; i++) {
+            if (i == lp->id || !gs->players[i].alive || gs->players[i].role == ROLE_IMPOSTOR) continue;
+            float dx = gs->players[i].x - lp->x;
+            float dy = gs->players[i].y - lp->y;
+            if (dx * dx + dy * dy <= KILL_RANGE * KILL_RANGE) { has_target = 1; break; }
+        }
+        int cd = (int)ceilf(lp->kill_cooldown);
+        uint64_t bcol = (cd > 0) ? C(165, 130, 55, 128) : (has_target ? C(245, 48, 48, 128) : C(95, 102, 118, 128));
+        draw_rect(14, 366, 98, 68, C(16, 20, 30, 128));
+        draw_border(14, 366, 98, 68, 3.0f, bcol);
+        /* Crossed blade / target icon (original procedural graphic) */
+        draw_rect(38, 376, 8, 22, bcol);
+        draw_rect(30, 384, 24, 6, bcol);
+        draw_rect(54, 380, 18, 4, C(235, 240, 248, 128));
+        draw_rect(60, 374, 6, 16, C(235, 240, 248, 128));
+        if (cd > 0) {
+            char cbuf[16];
+            snprintf(cbuf, sizeof(cbuf), "SQ: %dS", cd);
+            draw_text_shadow(24, 408, 2.0f, C(255, 225, 110, 128), cbuf);
+        } else if (has_target) {
+            draw_text_shadow(20, 408, 2.0f, C(255, 85, 85, 128), "SQ: KILL!");
+        } else {
+            draw_text(22, 408, 2.0f, C(165, 175, 190, 128), "SQ: WAIT");
+        }
+    }
+
     /* Classic Among Us-style bottom-right action buttons */
     draw_action_button(562, 396, "USE:X",  C(110, 230, 255, 128), 0);
     draw_action_button(488, 396, "REP:T",  C(255, 185, 65, 128),  0);
@@ -467,8 +503,8 @@ static void render_world(const GameState *gs) {
             }
         }
         if (gs->sabotage_type != SAB_NONE && ((gs->frame_count / 12) & 1)) {
-            float sbx = (gs->sabotage_type == SAB_LIGHTS) ? 345.0f : (gs->sabotage_type == SAB_REACTOR ? 108.0f : 930.0f);
-            float sby = (gs->sabotage_type == SAB_LIGHTS) ? 540.0f : (gs->sabotage_type == SAB_REACTOR ? 370.0f : 340.0f);
+            float sbx = (gs->sabotage_type == SAB_LIGHTS) ? 518.0f : (gs->sabotage_type == SAB_REACTOR ? 162.0f : 1395.0f);
+            float sby = (gs->sabotage_type == SAB_LIGHTS) ? 810.0f : (gs->sabotage_type == SAB_REACTOR ? 555.0f : 510.0f);
             draw_rect(mx + sbx * sx - 6, my + sby * sy - 6, 12, 12, C(255, 40, 40, 128));
         }
         if (gs->net_mode == NET_MODE_OFFLINE && gs->debug_show_bots) {
@@ -586,12 +622,18 @@ static void render_eject(const GameState *gs) {
 }
 
 static void render_game_over(const GameState *gs) {
-    gsKit_clear(g_gs, gs->winner_role == ROLE_CREWMATE ? C(16, 56, 102, 128) : C(88, 14, 18, 128));
-    draw_text_shadow(180, 155, 4.0f, C(255, 245, 200, 128),
-                     gs->winner_role == ROLE_CREWMATE ? "VICTORY" : "DEFEAT");
-    draw_text_shadow(165, 218, 2.5f, C(230, 235, 245, 128),
+    int local_won = (gs->winner_role == (int8_t)gs->players[gs->local_player_id].role);
+    gsKit_clear(g_gs, local_won ? C(16, 62, 112, 128) : C(96, 14, 18, 128));
+    draw_text_shadow(180, 145, 4.0f, local_won ? C(120, 242, 255, 128) : C(255, 95, 95, 128),
+                     local_won ? "VICTORY" : "DEFEAT");
+    draw_text_shadow(165, 210, 2.5f, C(235, 240, 250, 128),
                      gs->winner_role == ROLE_CREWMATE ? "CREWMATES WIN!" : "IMPOSTORS WIN!");
-    draw_text(155, 290, 2.0f, C(200, 215, 230, 128), "START: RETRY   SELECT: MENU");
+    const char *rsn = (gs->win_reason == 1) ? "REASON: ALL TASKS DONE" :
+                      (gs->win_reason == 2) ? "REASON: IMPOSTOR EJECTED" :
+                      (gs->win_reason == 3) ? "REASON: OUTNUMBERED" :
+                      (gs->win_reason == 4) ? "REASON: SABOTAGE MELTDOWN" : "";
+    draw_text(162, 252, 2.0f, C(215, 224, 240, 128), rsn);
+    draw_text(155, 305, 2.0f, C(200, 215, 230, 128), "START: RETRY   SELECT: MENU");
 }
 
 void render_frame(const GameState *gs) {

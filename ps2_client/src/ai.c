@@ -7,24 +7,24 @@
  * Every waypoint sits in open walkable floor (zero walls or central table overlap).
  */
 static const Waypoint g_wps[MAX_WAYPOINTS] = {
-    {  640,  75,  0, { 1, 2, 3 }, 3 },       /*  0: Cafeteria North */
-    {  455, 145,  0, { 0, 4, 15 }, 3 },      /*  1: Cafeteria West Door */
-    {  825, 145,  0, { 0, 11, 14 }, 3 },     /*  2: Cafeteria East Door */
-    {  640, 290,  7, { 0, 9, 10, 14 }, 4 },  /*  3: Cafeteria South / Admin Hall */
-    {  150, 145, 12, { 1, 5, 15 }, 3 },      /*  4: Upper Engine */
-    {  110, 370, 11, { 4, 6, 15 }, 3 },      /*  5: Reactor */
-    {  150, 600,  9, { 5, 8, 16 }, 3 },      /*  6: Lower Engine */
-    {  355, 310, 13, { 3, 15, 8 }, 3 },      /*  7: MedBay */
-    {  355, 540,  8, { 6, 7, 16 }, 3 },      /*  8: Electrical */
-    {  725, 390,  7, { 3, 10, 14 }, 3 },     /*  9: Admin */
-    {  560, 600,  6, { 3, 9, 16, 17 }, 4 },  /* 10: Storage */
-    {  965, 145,  1, { 2, 12, 14 }, 3 },     /* 11: Weapons */
-    { 1145, 365,  3, { 11, 13, 14 }, 3 },    /* 12: Navigation */
-    {  980, 610,  4, { 10, 12, 17 }, 3 },    /* 13: Shields */
-    {  930, 340,  2, { 2, 9, 11, 12 }, 4 },  /* 14: O2 / East Hallway */
-    {  268, 345, 10, { 1, 4, 5, 7 }, 4 },    /* 15: Security / West Hallway */
-    {  455, 640,  6, { 6, 8, 10 }, 3 },      /* 16: South Storage Corridor */
-    {  765, 660,  5, { 10, 13 }, 2 }         /* 17: Comms / SE Corridor */
+    {  960, 112,  0, { 1, 2, 3 }, 3 },       /*  0: Cafeteria North */
+    {  650, 218,  0, { 0, 4, 15 }, 3 },      /*  1: Cafeteria West Door */
+    { 1255, 218,  0, { 0, 11, 14 }, 3 },     /*  2: Cafeteria East Door */
+    {  960, 445,  7, { 0, 9, 10, 14 }, 4 },  /*  3: Cafeteria South / Admin Hall */
+    {  225, 218, 12, { 1, 5, 15 }, 3 },      /*  4: Upper Engine */
+    {  165, 555, 11, { 4, 6, 15 }, 3 },      /*  5: Reactor */
+    {  225, 900,  9, { 5, 8, 16 }, 3 },      /*  6: Lower Engine */
+    {  545, 465, 13, { 3, 15, 8 }, 3 },      /*  7: MedBay */
+    {  525, 810,  8, { 6, 7, 16 }, 3 },      /*  8: Electrical */
+    { 1090, 585,  7, { 3, 10, 14 }, 3 },     /*  9: Admin */
+    {  840, 915,  6, { 3, 9, 16, 17 }, 4 },  /* 10: Storage */
+    { 1450, 218,  1, { 2, 12, 14 }, 3 },     /* 11: Weapons */
+    { 1720, 548,  3, { 11, 13, 14 }, 3 },    /* 12: Navigation */
+    { 1470, 915,  4, { 10, 12, 17 }, 3 },    /* 13: Shields */
+    { 1395, 510,  2, { 2, 9, 11, 12 }, 4 },  /* 14: O2 / East Hallway */
+    {  410, 515, 10, { 1, 4, 5, 7 }, 4 },    /* 15: Security / West Hallway */
+    {  680, 960,  6, { 6, 8, 10 }, 3 },      /* 16: South Storage Corridor */
+    { 1150, 990,  5, { 10, 13 }, 2 }         /* 17: Comms / SE Corridor */
 };
 
 static BotBrain g_brains[MAX_PLAYERS];
@@ -88,7 +88,7 @@ void ai_update_bot(GameState *gs, uint8_t player_id, float dt) {
 
     if (p->role == ROLE_IMPOSTOR && p->kill_cooldown <= 0.0f) {
         int best_v = -1;
-        float best_d2 = 210.0f * 210.0f;
+        float best_d2 = 340.0f * 340.0f;
         int crew_near = 0;
         for (uint8_t j = 0; j < gs->player_count; j++) {
             if (j == player_id || !gs->players[j].alive || gs->players[j].role == ROLE_IMPOSTOR) continue;
@@ -99,7 +99,7 @@ void ai_update_bot(GameState *gs, uint8_t player_id, float dt) {
         if (best_v >= 0) {
             tx = gs->players[best_v].x;
             ty = gs->players[best_v].y;
-            if (best_d2 <= KILL_RANGE * KILL_RANGE && crew_near <= 2) {
+            if (best_d2 <= KILL_RANGE * KILL_RANGE && crew_near <= 3) {
                 game_kill_player(gs, player_id, (uint8_t)best_v);
                 b->target_wp = (uint8_t)(rand() % MAX_WAYPOINTS);
                 b->state = AI_STATE_ESCAPE;
@@ -152,13 +152,19 @@ void ai_update_bot(GameState *gs, uint8_t player_id, float dt) {
     /* Anti-stuck detector: if bot barely moved for 0.6s, switch waypoint & nudge toward open center */
     if (dsq(p->x, p->y, g_last_x[player_id], g_last_y[player_id]) < 2.5f) {
         g_stuck_t[player_id] += dt;
-        if (g_stuck_t[player_id] > 0.60f) {
+        if (g_stuck_t[player_id] > 0.42f) {
             g_stuck_t[player_id] = 0.0f;
             b->target_wp = (uint8_t)(rand() % MAX_WAYPOINTS);
-            float ntx = g_wps[b->current_wp].x;
-            float nty = g_wps[b->current_wp].y;
-            p->x += (ntx - p->x) * 0.18f;
-            p->y += (nty - p->y) * 0.18f;
+            /* Snap smoothly toward nearest walkable waypoint center */
+            float bd = 1e9f; int bi = 0;
+            for (int w = 0; w < MAX_WAYPOINTS; w++) {
+                float dd = dsq(p->x, p->y, g_wps[w].x, g_wps[w].y);
+                if (dd < bd) { bd = dd; bi = w; }
+            }
+            b->current_wp = (uint8_t)bi;
+            b->target_wp = g_wps[bi].neighbors[rand() % g_wps[bi].neighbor_count];
+            p->x += (g_wps[bi].x - p->x) * 0.25f;
+            p->y += (g_wps[bi].y - p->y) * 0.25f;
         }
     } else {
         g_stuck_t[player_id] = 0.0f;
