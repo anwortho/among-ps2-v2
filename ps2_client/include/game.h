@@ -107,6 +107,14 @@ typedef struct {
     uint32_t last_seen_frame;
 } Player;
 
+
+typedef struct {
+    uint8_t active;
+    uint8_t type;    /* 1=KILL 2=REPORT 3=VENT 4=TASK 5=SAB 6=FIX */
+    uint8_t actor;
+    uint8_t room_id;
+} EventLogEntry;
+
 typedef struct {
     /* Menu & settings */
     uint8_t net_mode;          /* NET_MODE_OFFLINE / LAN_ETH / USB_AOA */
@@ -116,6 +124,13 @@ typedef struct {
     uint8_t ip_octets[4];      /* editable with D-Pad */
     uint8_t ip_cursor;         /* 0..3 */
     uint8_t show_minimap;
+    /* Offline debug/dev menu (disabled in online modes) */
+    uint8_t debug_menu_open;
+    uint8_t debug_cursor;
+    uint8_t debug_show_bots;
+    uint8_t debug_noclip;
+    EventLogEntry event_log[MAX_EVENT_LOG];
+    uint8_t event_log_head;
     uint8_t status_msg[48];
     float status_timer;
 
@@ -180,6 +195,7 @@ void game_init(GameState *gs, uint8_t num_bots);
 void game_start_match(GameState *gs);
 void game_format_server_ip(const GameState *gs, char *out, int out_sz);
 void game_set_status(GameState *gs, const char *msg, float seconds);
+void game_log_event(GameState *gs, uint8_t type, uint8_t actor, uint8_t room_id);
 void game_handle_input(GameState *gs, float move_x, float move_y, uint32_t pressed_btns);
 void game_update(GameState *gs, float dt);
 void game_check_win(GameState *gs);

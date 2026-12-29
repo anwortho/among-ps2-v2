@@ -466,8 +466,40 @@ static void render_world(const GameState *gs) {
                 draw_rect(mx + gs->tasks[i].x * sx - 3, my + gs->tasks[i].y * sy - 3, 6, 6, C(255, 225, 45, 128));
             }
         }
-        draw_rect(mx + lp->x * sx - 4, my + lp->y * sy - 4, 8, 8, C(255, 62, 62, 128));
+        if (gs->sabotage_type != SAB_NONE && ((gs->frame_count / 12) & 1)) {
+            float sbx = (gs->sabotage_type == SAB_LIGHTS) ? 345.0f : (gs->sabotage_type == SAB_REACTOR ? 108.0f : 930.0f);
+            float sby = (gs->sabotage_type == SAB_LIGHTS) ? 540.0f : (gs->sabotage_type == SAB_REACTOR ? 370.0f : 340.0f);
+            draw_rect(mx + sbx * sx - 6, my + sby * sy - 6, 12, 12, C(255, 40, 40, 128));
+        }
+        if (gs->net_mode == NET_MODE_OFFLINE && gs->debug_show_bots) {
+            for (uint8_t i = 0; i < gs->player_count; i++) {
+                if (i == gs->local_player_id || !gs->players[i].alive) continue;
+                draw_rect(mx + gs->players[i].x * sx - 3, my + gs->players[i].y * sy - 3, 6, 6, g_suit_hi[gs->players[i].color_id % MAX_PLAYERS]);
+            }
+        }
+        draw_rect(mx + lp->x * sx - 4, my + lp->y * sy - 4, 8, 8, C(80, 235, 255, 128));
         draw_text_shadow(mx + 12, my + 8, 2.0f, C(228, 244, 255, 128), "THE SKELD MAP");
+    }
+
+    if (gs->net_mode == NET_MODE_OFFLINE && gs->debug_menu_open) {
+        float dx = 20, dy = 88, dw = 236, dh = 204;
+        draw_rect(dx, dy, dw, dh, C(16, 22, 34, 128));
+        draw_border(dx, dy, dw, dh, 2.0f, C(100, 200, 255, 128));
+        draw_text_shadow(dx + 14, dy + 10, 2.0f, C(130, 220, 255, 128), "DEV MENU (OFFLINE)");
+        const char *opts[6] = {
+            gs->debug_show_bots ? "BOTS ON MAP: ON" : "BOTS ON MAP: OFF",
+            gs->debug_noclip    ? "NO CLIP: ON"     : "NO CLIP: OFF",
+            "CALL MEETING",
+            "COMPLETE 1 TASK",
+            "SWAP ROLE (IMP/CRW)",
+            "CLOSE (L1/O)"
+        };
+        for (int i = 0; i < 6; i++) {
+            float oy = dy + 38 + i * 26;
+            uint64_t oc = (gs->debug_cursor == i) ? C(255, 225, 85, 128) : C(218, 228, 242, 128);
+            if (gs->debug_cursor == i) draw_rect(dx + 8, oy - 3, dw - 16, 21, C(44, 62, 92, 128));
+            draw_text(dx + 14, oy, 2.0f, oc, opts[i]);
+        }
     }
 }
 
@@ -479,7 +511,15 @@ static void render_task_overlay(const GameState *gs) {
     draw_text_shadow(175, 148, 2.4f, C(255, 242, 148, 128), lbl);
     draw_rect(170, 206, 300, 32, C(10, 12, 18, 128));
     draw_rect(174, 210, 292.0f * gs->task_progress, 24, C(60, 220, 95, 128));
-    draw_text(182, 264, 2.0f, C(224, 232, 244, 128), "PRESS X   O: CANCEL");
+    const char *hint = "PRESS X   O: CANCEL";
+    if (gs->active_task_idx >= 0) {
+        uint8_t tt = gs->tasks[gs->active_task_idx].type;
+        if (tt == TASK_DOWNLOAD) hint = "WAIT SCAN...  O: CANCEL";
+        else if (tt == TASK_KEYPAD) hint = "UP/RT/DN/LT OR X  O: EXIT";
+        else if (tt == TASK_SWIPE) hint = "L1/R1 OR X TO SWIPE";
+        else if (tt == TASK_TRASH) hint = "PRESS DOWN OR X";
+    }
+    draw_text(162, 264, 2.0f, C(224, 232, 244, 128), hint);
 }
 
 static void render_meeting(const GameState *gs) {
@@ -496,20 +536,36 @@ static void render_meeting(const GameState *gs) {
         float ry = 84 + i * 33;
         uint64_t bg = (gs->meeting_cursor == i) ? C(255, 230, 120, 128) : C(238, 242, 248, 128);
         if (!p->alive) bg = C(145, 150, 158, 128);
-        draw_rect(76, ry, 488, 27, bg);
-        draw_border(76, ry, 488, 27, 1.0f, C(96, 110, 128, 128));
+        draw_rect(76, ry, 300, 27, bg);
+        draw_border(76, ry, 300, 27, 1.0f, C(96, 110, 128, 128));
         /* Mini avatar icon */
         draw_rect(86, ry + 5, 16, 17, g_suit_hi[p->color_id % MAX_PLAYERS]);
         draw_rect(94, ry + 7, 8, 6, C(152, 224, 248, 128));
         draw_text(118, ry + 9, 2.0f, C(25, 30, 40, 128), p->name);
-        if (!p->alive) draw_text(310, ry + 9, 2.0f, C(165, 28, 28, 128), "DEAD");
-        else if (p->has_voted) draw_text(310, ry + 9, 2.0f, C(28, 132, 52, 128), "VOTED");
+        if (!p->alive) draw_text(280, ry + 9, 2.0f, C(165, 28, 28, 128), "DEAD");
+        else if (p->has_voted) draw_text(280, ry + 9, 2.0f, C(28, 132, 52, 128), "VOTED");
     }
 
     float sy = 84 + gs->player_count * 33 + 8;
     uint64_t sbg = (gs->meeting_cursor == gs->player_count) ? C(255, 230, 120, 128) : C(180, 194, 208, 128);
-    draw_rect(76, sy, 488, 28, sbg);
-    draw_text(255, sy + 9, 2.0f, C(25, 30, 40, 128), "SKIP VOTE");
+    draw_rect(76, sy, 300, 28, sbg);
+    draw_text(170, sy + 9, 2.0f, C(25, 30, 40, 128), "SKIP VOTE");
+    /* Compact Round Event Log on right side */
+    draw_rect(390, 84, 180, 260, C(26, 34, 48, 128));
+    draw_border(390, 84, 180, 260, 2.0f, C(82, 110, 148, 128));
+    draw_text(406, 94, 2.0f, C(165, 222, 255, 128), "EVENT LOG");
+    int ey = 122;
+    for (int i = 0; i < MAX_EVENT_LOG; i++) {
+        const EventLogEntry *ev = &gs->event_log[i];
+        if (!ev->active) continue;
+        const char *tag = (ev->type == 1) ? "KILL" : (ev->type == 2 ? "RPT" :
+                          (ev->type == 3 ? "VENT" : (ev->type == 4 ? "TASK" : "SAB")));
+        char line[32];
+        snprintf(line, sizeof(line), "%s: %s", tag, gs->players[ev->actor % MAX_PLAYERS].name);
+        draw_text(402, (float)ey, 1.8f, C(238, 242, 248, 128), line);
+        draw_text(402, (float)(ey + 14), 1.6f, C(168, 184, 206, 128), game_room_name(ev->room_id));
+        ey += 34;
+    }
     draw_text(142, 398, 2.0f, C(40, 48, 60, 128), "UP/DOWN: SELECT   X: VOTE");
 }
 

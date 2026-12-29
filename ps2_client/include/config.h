@@ -15,6 +15,7 @@
 #define MAX_WAYPOINTS         18
 #define MAX_VENTS             8
 #define MAX_BODIES            8
+#define MAX_EVENT_LOG         6
 
 /* Network modes selectable from the main menu */
 #define NET_MODE_OFFLINE      0   /* No internet: 1 player vs AI bots */

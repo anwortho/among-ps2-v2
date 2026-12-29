@@ -128,6 +128,16 @@ void game_format_server_ip(const GameState *gs, char *out, int out_sz) {
              gs->ip_octets[0], gs->ip_octets[1], gs->ip_octets[2], gs->ip_octets[3]);
 }
 
+
+void game_log_event(GameState *gs, uint8_t type, uint8_t actor, uint8_t room_id) {
+    uint8_t idx = gs->event_log_head % MAX_EVENT_LOG;
+    gs->event_log[idx].active = 1;
+    gs->event_log[idx].type = type;
+    gs->event_log[idx].actor = actor;
+    gs->event_log[idx].room_id = room_id;
+    gs->event_log_head = (uint8_t)((gs->event_log_head + 1) % MAX_EVENT_LOG);
+}
+
 void game_set_status(GameState *gs, const char *msg, float seconds) {
     if (!msg) return;
     strncpy((char *)gs->status_msg, msg, sizeof(gs->status_msg) - 1);
@@ -207,6 +217,9 @@ void game_start_match(GameState *gs) {
     gs->player_count = total;
 
     memset(gs->bodies, 0, sizeof(gs->bodies));
+    memset(gs->event_log, 0, sizeof(gs->event_log));
+    gs->event_log_head = 0;
+    gs->debug_menu_open = 0;
     setup_tasks_and_vents(gs);
 
     int imp_target = (gs->impostor_count == 2 && total >= 6) ? 2 : 1;
@@ -267,6 +280,7 @@ void game_kill_player(GameState *gs, uint8_t killer_id, uint8_t victim_id) {
     v->alive = 0;
     k->kill_cooldown = KILL_COOLDOWN_SEC;
     gs->sfx_flags |= SFX_KILL;
+    game_log_event(gs, 1, killer_id, game_room_from_pos(v->x, v->y));
 
     /* Leave a dead body on the floor */
     for (int i = 0; i < MAX_BODIES; i++) {
@@ -297,6 +311,7 @@ void game_trigger_sabotage(GameState *gs, uint8_t sab_type) {
     gs->sabotage_type = sab_type;
     gs->sabotage_timer = SABOTAGE_TIMER_SEC;
     gs->sabotage_cooldown = SABOTAGE_COOLDOWN;
+    game_log_event(gs, 5, 0, (sab_type == SAB_LIGHTS) ? 8 : (sab_type == SAB_REACTOR ? 11 : 2));
     gs->sfx_flags |= SFX_SABOTAGE;
     if (sab_type == SAB_LIGHTS) game_set_status(gs, "SABOTAGE: LIGHTS OUT!", 3.0f);
     else if (sab_type == SAB_REACTOR) game_set_status(gs, "SABOTAGE: REACTOR MELTDOWN!", 3.0f);
@@ -331,6 +346,7 @@ void game_trigger_meeting(GameState *gs, uint8_t caller_id, int8_t victim_id) {
         gs->players[i].x = 535.0f + (i % 4) * 62.0f;
         gs->players[i].y = (i < 4) ? 80.0f : 216.0f;
     }
+    game_log_event(gs, 2, caller_id, game_room_from_pos(gs->players[caller_id].x, gs->players[caller_id].y));
     gs->sfx_flags |= SFX_REPORT;
 }
 
@@ -497,6 +513,7 @@ void game_handle_input(GameState *gs, float move_x, float move_y, uint32_t press
             gs->tasks[gs->active_task_idx].done = 1;
             gs->players[gs->local_player_id].tasks_completed++;
             gs->total_tasks_done++;
+            game_log_event(gs, 4, gs->local_player_id, gs->tasks[gs->active_task_idx].room_id);
             gs->sfx_flags |= SFX_TASK_DONE;
             if (net_is_connected()) {
                 net_send_event(PKT_TASK_DONE, gs->local_player_id, -1, (uint8_t)gs->active_task_idx);
@@ -526,6 +543,41 @@ void game_handle_input(GameState *gs, float move_x, float move_y, uint32_t press
     if (gs->phase != PHASE_PLAYING) return;
 
     Player *p = &gs->players[gs->local_player_id];
+
+    /* Offline-only Debug / Dev Menu toggle with L1 */
+    if (gs->net_mode == NET_MODE_OFFLINE && (pressed_btns & BTN_L1)) {
+        gs->debug_menu_open = !gs->debug_menu_open;
+        gs->sfx_flags |= SFX_CLICK;
+        return;
+    }
+    if (gs->debug_menu_open) {
+        if (pressed_btns & BTN_UP)   { gs->debug_cursor = (uint8_t)((gs->debug_cursor + 5) % 6); gs->sfx_flags |= SFX_CLICK; }
+        if (pressed_btns & BTN_DOWN) { gs->debug_cursor = (uint8_t)((gs->debug_cursor + 1) % 6); gs->sfx_flags |= SFX_CLICK; }
+        if (pressed_btns & BTN_VENT) { gs->debug_menu_open = 0; return; }
+        if (pressed_btns & BTN_USE) {
+            gs->sfx_flags |= SFX_CLICK;
+            if (gs->debug_cursor == 0) gs->debug_show_bots = !gs->debug_show_bots;
+            else if (gs->debug_cursor == 1) gs->debug_noclip = !gs->debug_noclip;
+            else if (gs->debug_cursor == 2) { gs->debug_menu_open = 0; game_trigger_meeting(gs, p->id, -1); }
+            else if (gs->debug_cursor == 3) {
+                for (int i = 0; i < MAX_TASKS_PER_GAME; i++) {
+                    if (!gs->tasks[i].done) {
+                        gs->tasks[i].done = 1;
+                        p->tasks_completed++;
+                        gs->total_tasks_done++;
+                        game_log_event(gs, 4, p->id, gs->tasks[i].room_id);
+                        break;
+                    }
+                }
+            } else if (gs->debug_cursor == 4) {
+                p->role = (p->role == ROLE_IMPOSTOR) ? ROLE_CREWMATE : ROLE_IMPOSTOR;
+                p->kill_cooldown = 0.0f;
+            } else if (gs->debug_cursor == 5) {
+                gs->debug_menu_open = 0;
+            }
+        }
+        return;
+    }
     if (pressed_btns & BTN_SELECT) {
         gs->show_minimap = !gs->show_minimap;
         gs->sfx_flags |= SFX_CLICK;
@@ -538,7 +590,7 @@ void game_handle_input(GameState *gs, float move_x, float move_y, uint32_t press
             if (mag > 1.0f) { move_x /= mag; move_y /= mag; }
             float nx = p->x + move_x * PLAYER_SPEED;
             float ny = p->y + move_y * PLAYER_SPEED;
-            if (!p->alive) {
+            if (!p->alive || gs->debug_noclip) {
                 if (nx > 40 && nx < WORLD_WIDTH - 40) p->x = nx;
                 if (ny > 40 && ny < WORLD_HEIGHT - 40) p->y = ny;
             } else {
@@ -613,6 +665,7 @@ void game_handle_input(GameState *gs, float move_x, float move_y, uint32_t press
                 p->x = gs->vents[dest].x;
                 p->y = gs->vents[dest].y;
                 p->vent_index = (uint8_t)dest;
+                game_log_event(gs, 3, p->id, gs->vents[dest].room_id);
                 gs->sfx_flags |= SFX_VENT;
                 break;
             }
